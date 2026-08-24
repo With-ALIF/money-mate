@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import type { Account, Transaction, Transfer } from "@/types";
+import type { Account, SavingContribution, Transaction, Transfer } from "@/types";
 
 /** Formatting + derived-data helpers. */
 
@@ -13,11 +13,12 @@ export function formatMoney(amount: number, currency = "৳", locale = "en-US") 
 
 export const formatDate = (d: string, f = "DD MMM YYYY") => dayjs(d).format(f);
 
-/** Live balance = opening + income - expense +/- transfers. */
+/** Live balance = opening + income - expense +/- transfers (including savings transfers). */
 export function accountBalance(
   account: Account,
   transactions: Transaction[],
   transfers: Transfer[],
+  _savings: SavingContribution[] = [],
 ) {
   let bal = account.openingBalance;
   for (const t of transactions) {

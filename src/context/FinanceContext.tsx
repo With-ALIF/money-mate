@@ -232,6 +232,9 @@ interface FinanceContextValue extends AppData {
   deleteTransaction: (id: string) => void;
   addTransfer: (t: Omit<Transfer, "id" | "createdAt">) => void;
   deleteTransfer: (id: string) => void;
+  createTransferApi: (t: Omit<Transfer, "id" | "createdAt">) => Promise<Transfer | null>;
+  updateTransferApi: (id: string, t: Omit<Transfer, "id" | "createdAt">) => Promise<boolean>;
+  deleteTransferApi: (id: string) => Promise<boolean>;
   addAccount: (a: Omit<Account, "id">) => void;
   updateAccount: (id: string, a: Omit<Account, "id">) => void;
   deleteAccount: (id: string) => void;
@@ -248,6 +251,10 @@ interface FinanceContextValue extends AppData {
   updateCategory: (id: string, name: string) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
   toggleCategory: (id: string, enabled: boolean) => Promise<void>;
+  /** Materialises a virtual/provider-only account into a real wallet row. */
+  ensureWallet: (accountId: string) => Promise<string>;
+  /** Ensures the dedicated Savings Wallet exists in the database. */
+  ensureSavingsWallet: () => Promise<string>;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -311,25 +318,25 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           categorySettingsRes,
           transferChargesRes,
         ] = await Promise.all([
-          supabase.from("wallets").select("*").eq("user_id", uid),
+          supabase.from("money_wallets").select("*").eq("user_id", uid),
           supabase
-            .from("transactions")
+            .from("money_transactions")
             .select("*")
             .eq("user_id", uid)
             .order("transaction_date", { ascending: false })
             .order("created_at", { ascending: false }),
-          supabase.from("transfers").select("*").eq("user_id", uid),
-          supabase.from("loans").select("*").eq("user_id", uid),
-          supabase.from("loan_payments").select("*").eq("user_id", uid),
-          supabase.from("loan_increases").select("*").eq("user_id", uid),
+          supabase.from("money_transfers").select("*").eq("user_id", uid),
+          supabase.from("money_loans").select("*").eq("user_id", uid),
+          supabase.from("money_loan_payments").select("*").eq("user_id", uid),
+          supabase.from("money_loan_increases").select("*").eq("user_id", uid),
           // load default categories (no user_id column anymore)
-          supabase.from("categories").select("*"),
+          supabase.from("money_categories").select("*"),
           // load user's custom categories
-          supabase.from("user_categories").select("*").eq("user_id", uid),
+          supabase.from("money_user_categories").select("*").eq("user_id", uid),
           // load per-user toggle overrides for default categories
-          supabase.from("category_settings").select("*").eq("user_id", uid),
+          supabase.from("money_category_settings").select("*").eq("user_id", uid),
           // load transfer charges
-          supabase.from("transfer_charges").select("*").eq("is_active", true),
+          supabase.from("money_transfer_charges").select("*").eq("is_active", true),
         ]);
 
         if (cancelled) return;
@@ -470,7 +477,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       // 2) look up in categories table (default categories, user_id IS NULL)
       const { data: defaultMatch } = await supabase
-        .from("categories")
+        .from("money_categories")
         .select("id")
         .ilike("name", name)
         .eq("is_income", isIncome)
@@ -484,7 +491,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       // 3) look up in user_categories table (user custom categories)
       const { data: userMatch } = await supabase
-        .from("user_categories")
+        .from("money_user_categories")
         .select("id")
         .ilike("name", name)
         .eq("is_income", isIncome)
@@ -498,7 +505,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       // 4) genuinely new → create in user_categories table
       const { data: created, error: createErr } = await supabase
-        .from("user_categories")
+        .from("money_user_categories")
         .insert({
           name,
           is_income: isIncome,
@@ -547,7 +554,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       // Check if this ID is a real wallet (exists in DB wallets table)
       const { data: existing } = await supabase
-        .from("wallets")
+        .from("money_wallets")
         .select("id")
         .eq("id", accountId)
         .maybeSingle();
@@ -556,7 +563,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       // Virtual account (no DB row yet) → create wallet row in DB upon first entry
       const { data: newRow } = await supabase
-        .from("wallets")
+        .from("money_wallets")
         .insert(accountToRow({ ...acct, id: "" }, userId))
         .select()
         .single();
@@ -574,8 +581,138 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     [userId, data.accounts, patch],
   );
 
+  const ensureSavingsWallet = useCallback(async (): Promise<string> => {
+    if (!userId) return "";
+    const savingsAccount =
+      data.accounts.find(
+        (a) => a.type === "savings" || a.name.toLowerCase().includes("savings"),
+      ) ?? DEFAULT_ACCOUNTS.find((a) => a.type === "savings") ?? DEFAULT_ACCOUNTS[5];
+    return ensureWallet(savingsAccount.id);
+  }, [userId, data.accounts, ensureWallet]);
 
-  /* ─── CRUD ──────────────────────────────────────────────── */
+  const createTransferApi = useCallback(
+    async (t: Omit<Transfer, "id" | "createdAt">): Promise<Transfer | null> => {
+      if (!userId) return null;
+      try {
+        const fromId = await ensureWallet(t.fromAccountId);
+        const toId = await ensureWallet(t.toAccountId);
+        const resolved = { ...t, fromAccountId: fromId, toAccountId: toId };
+
+        const { data: row } = await supabase
+          .from("money_transfers")
+          .insert(transferToRow(resolved, userId))
+          .select()
+          .single();
+        if (row) {
+          const transferObj = rowToTransfer(row);
+          patch((d) => ({
+            ...d,
+            transfers: [transferObj, ...d.transfers],
+          }));
+          return transferObj;
+        }
+      } catch (err) {
+        console.error("createTransferApi failed", err);
+      }
+      return null;
+    },
+    [userId, patch, ensureWallet],
+  );
+
+  const updateTransferApi = useCallback(
+    async (id: string, t: Omit<Transfer, "id" | "createdAt">): Promise<boolean> => {
+      if (!userId) return false;
+      try {
+        const fromId = await ensureWallet(t.fromAccountId);
+        const toId = await ensureWallet(t.toAccountId);
+        const resolved = { ...t, fromAccountId: fromId, toAccountId: toId };
+
+        const { error } = await supabase
+          .from("money_transfers")
+          .update({
+            from_wallet_id: resolved.fromAccountId,
+            to_wallet_id: resolved.toAccountId,
+            amount: resolved.amount,
+            transfer_date: resolved.date,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id);
+
+        if (!error) {
+          patch((d) => ({
+            ...d,
+            transfers: d.transfers.map((x) =>
+              x.id === id ? { ...x, ...resolved } : x,
+            ),
+          }));
+          return true;
+        }
+      } catch (err) {
+        console.error("updateTransferApi failed", err);
+      }
+      return false;
+    },
+    [userId, patch, ensureWallet],
+  );
+
+  const deleteTransferApi = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (!userId) return false;
+      try {
+        // Check for linked savings contribution
+        const { data: linkedContrib } = await supabase
+          .from("money_saving_contributions")
+          .select("id, goal_id")
+          .eq("transfer_id", id)
+          .maybeSingle();
+
+        // Check for linked savings withdrawal
+        const { data: linkedWithdraw } = await supabase
+          .from("money_savings_withdrawals")
+          .select("id, goal_id")
+          .eq("transfer_id", id)
+          .maybeSingle();
+
+        // Delete linked contribution or withdrawal first
+        if (linkedContrib) {
+          await supabase.from("money_saving_contributions").delete().eq("id", linkedContrib.id);
+        }
+        if (linkedWithdraw) {
+          await supabase.from("money_savings_withdrawals").delete().eq("id", linkedWithdraw.id);
+        }
+
+        await supabase.from("money_transfers").delete().eq("id", id);
+        patch((d) => ({
+          ...d,
+          transfers: d.transfers.filter((x) => x.id !== id),
+        }));
+
+        // Sync goal totals if a linked record was deleted
+        const goalId = linkedContrib?.goal_id ?? linkedWithdraw?.goal_id;
+        if (goalId) {
+          const [contribs, withdraws] = await Promise.all([
+            supabase.from("money_saving_contributions").select("amount").eq("goal_id", goalId),
+            supabase.from("money_savings_withdrawals").select("amount").eq("goal_id", goalId),
+          ]);
+          const totalContrib = (contribs.data ?? []).reduce((s, r) => s + Number(r.amount), 0);
+          const totalWithdraw = (withdraws.data ?? []).reduce((s, r) => s + Number(r.amount), 0);
+          const saved = totalContrib - totalWithdraw;
+          const { data: goal } = await supabase.from("money_savings_goals").select("target_amount, status").eq("id", goalId).maybeSingle();
+          let status = goal?.status ?? "active";
+          if (status !== "cancelled" && goal) {
+            status = goal.target_amount > 0 && saved >= goal.target_amount ? "completed" : "active";
+          }
+          await supabase.from("money_savings_goals").update({ saved_amount: saved, status, updated_at: new Date().toISOString() }).eq("id", goalId);
+        }
+
+        return true;
+      } catch (err) {
+        console.error("deleteTransferApi failed", err);
+        return false;
+      }
+    },
+    [userId, patch],
+  );
 
   const addTransaction = useCallback(
     (t: Omit<Transaction, "id" | "createdAt">): Promise<boolean> => {
@@ -596,7 +733,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           const txData = { ...t, accountId: walletId };
           const catId = await resolveCategoryId(t.category, t.type === "income");
           const { data: row, error } = await supabase
-            .from("transactions")
+            .from("money_transactions")
             .insert({
               ...transactionToRow(txData, userId, {}),
               category_id: catId,
@@ -644,7 +781,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           const catId = await resolveCategoryId(t.category, t.type === "income");
           const { error } = await supabase
-            .from("transactions")
+            .from("money_transactions")
             .update({
               title: t.title,
               amount: t.amount,
@@ -682,7 +819,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       if (!userId) return;
       (async () => {
         try {
-          await supabase.from("transactions").delete().eq("id", id);
+          await supabase.from("money_transactions").delete().eq("id", id);
           patch((d) => ({
             ...d,
             transactions: d.transactions.filter((x) => x.id !== id),
@@ -706,7 +843,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           const resolved = { ...t, fromAccountId: fromId, toAccountId: toId };
 
           const { data: row } = await supabase
-            .from("transfers")
+            .from("money_transfers")
             .insert(transferToRow(resolved, userId))
             .select()
             .single();
@@ -729,10 +866,22 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       if (!userId) return;
       (async () => {
         try {
-          // Find the transfer so we can locate its charge transaction
           const transfer = data.transfers.find((t) => t.id === id);
 
-          await supabase.from("transfers").delete().eq("id", id);
+          // Check for linked savings contribution or withdrawal
+          const [{ data: linkedContrib }, { data: linkedWithdraw }] = await Promise.all([
+            supabase.from("money_saving_contributions").select("id, goal_id").eq("transfer_id", id).maybeSingle(),
+            supabase.from("money_savings_withdrawals").select("id, goal_id").eq("transfer_id", id).maybeSingle(),
+          ]);
+
+          if (linkedContrib) {
+            await supabase.from("money_saving_contributions").delete().eq("id", linkedContrib.id);
+          }
+          if (linkedWithdraw) {
+            await supabase.from("money_savings_withdrawals").delete().eq("id", linkedWithdraw.id);
+          }
+
+          await supabase.from("money_transfers").delete().eq("id", id);
 
           // Find and delete the associated "Transfer Charge" transaction
           let chargeId: string | null = null;
@@ -746,7 +895,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             );
             if (chargeTx) {
               chargeId = chargeTx.id;
-              await supabase.from("transactions").delete().eq("id", chargeTx.id);
+              await supabase.from("money_transactions").delete().eq("id", chargeTx.id);
             }
           }
 
@@ -757,6 +906,24 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
               ? d.transactions.filter((x) => x.id !== chargeId)
               : d.transactions,
           }));
+
+          // Sync goal totals if a linked record was deleted
+          const goalId = linkedContrib?.goal_id ?? linkedWithdraw?.goal_id;
+          if (goalId) {
+            const [contribs, withdraws] = await Promise.all([
+              supabase.from("money_saving_contributions").select("amount").eq("goal_id", goalId),
+              supabase.from("money_savings_withdrawals").select("amount").eq("goal_id", goalId),
+            ]);
+            const totalContrib = (contribs.data ?? []).reduce((s, r) => s + Number(r.amount), 0);
+            const totalWithdraw = (withdraws.data ?? []).reduce((s, r) => s + Number(r.amount), 0);
+            const saved = totalContrib - totalWithdraw;
+            const { data: goal } = await supabase.from("money_savings_goals").select("target_amount, status").eq("id", goalId).maybeSingle();
+            let status = goal?.status ?? "active";
+            if (status !== "cancelled" && goal) {
+              status = goal.target_amount > 0 && saved >= goal.target_amount ? "completed" : "active";
+            }
+            await supabase.from("money_savings_goals").update({ saved_amount: saved, status, updated_at: new Date().toISOString() }).eq("id", goalId);
+          }
         } catch (err) {
           console.error("deleteTransfer failed", err);
         }
@@ -771,7 +938,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       (async () => {
         try {
           const { data: row } = await supabase
-            .from("wallets")
+            .from("money_wallets")
             .insert(accountToRow({ ...a, id: "" }, userId))
             .select()
             .single();
@@ -795,14 +962,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       (async () => {
         try {
           const { data: existing } = await supabase
-            .from("wallets")
+            .from("money_wallets")
             .select("id")
             .eq("id", id)
             .maybeSingle();
 
           if (!existing) {
             const { data: row } = await supabase
-              .from("wallets")
+              .from("money_wallets")
               .insert(accountToRow({ ...a, id: "" }, userId))
               .select()
               .single();
@@ -815,7 +982,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             }
           } else {
             const { error } = await supabase
-              .from("wallets")
+              .from("money_wallets")
               .update({
                 name: a.name,
                 icon: a.icon,
@@ -847,14 +1014,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       (async () => {
         try {
           // delete related transactions
-          await supabase.from("transactions").delete().eq("wallet_id", id);
+          await supabase.from("money_transactions").delete().eq("wallet_id", id);
           // delete related transfers
           await supabase
-            .from("transfers")
+            .from("money_transfers")
             .delete()
             .or(`from_wallet_id.eq.${id},to_wallet_id.eq.${id}`);
           // delete wallet
-          await supabase.from("wallets").delete().eq("id", id);
+          await supabase.from("money_wallets").delete().eq("id", id);
           patch((d) => ({
             ...d,
             accounts: d.accounts.filter((x) => x.id !== id),
@@ -883,7 +1050,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 1. insert loan
           const { data: loanRow } = await supabase
-            .from("loans")
+            .from("money_loans")
             .insert({ ...loanToRow(l, userId), wallet_id: walletId })
             .select()
             .single();
@@ -895,7 +1062,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 3. insert initial transaction
           const { data: txRow } = await supabase
-            .from("transactions")
+            .from("money_transactions")
             .insert({
               title: isReceivable ? `Loan to ${l.contactName}` : `Loan from ${l.contactName}`,
               amount: l.totalAmount,
@@ -969,7 +1136,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           if (l.dueDate !== undefined) updatePayload.due_date = l.dueDate ?? null;
           updatePayload.updated_at = now;
 
-          await supabase.from("loans").update(updatePayload).eq("id", id);
+          await supabase.from("money_loans").update(updatePayload).eq("id", id);
 
           // find & update the initial transaction (the one with loanId === id and no loanPaymentId/loanIncreaseId)
           const dir = l.direction ?? existingLoan?.direction ?? "receivable";
@@ -983,7 +1150,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           );
           if (initTx) {
             await supabase
-              .from("transactions")
+              .from("money_transactions")
               .update({
                 title: isReceivable ? `Loan to ${contact}` : `Loan from ${contact}`,
                 amount: l.totalAmount ?? initTx.amount,
@@ -1029,12 +1196,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       (async () => {
         try {
           // delete related transactions
-          await supabase.from("transactions").delete().eq("loan_id", id);
+          await supabase.from("money_transactions").delete().eq("loan_id", id);
           // delete payments & increases
-          await supabase.from("loan_payments").delete().eq("loan_id", id);
-          await supabase.from("loan_increases").delete().eq("loan_id", id);
+          await supabase.from("money_loan_payments").delete().eq("loan_id", id);
+          await supabase.from("money_loan_increases").delete().eq("loan_id", id);
           // delete loan
-          await supabase.from("loans").delete().eq("id", id);
+          await supabase.from("money_loans").delete().eq("id", id);
           patch((d) => ({
             ...d,
             loans: d.loans.filter((x) => x.id !== id),
@@ -1061,7 +1228,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 1. insert payment
           const { data: payRow } = await supabase
-            .from("loan_payments")
+            .from("money_loan_payments")
             .insert({ ...loanPaymentToRow(p, loanId, userId), account_id: accountId })
             .select()
             .single();
@@ -1079,7 +1246,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 2. update loan
           await supabase
-            .from("loans")
+            .from("money_loans")
             .update({
               paid_amount: newPaid,
               remaining_amount: Math.max(0, targetLoan.totalAmount - newPaid),
@@ -1094,7 +1261,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           const catId = await resolveCategoryId(txCategory, isReceivable);
 
           const { data: txRow } = await supabase
-            .from("transactions")
+            .from("money_transactions")
             .insert({
               title: isReceivable
                 ? `Loan Repayment from ${targetLoan.contactName}`
@@ -1164,7 +1331,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           if (!targetLoan) return;
 
           // 1. delete payment
-          await supabase.from("loan_payments").delete().eq("id", paymentId);
+          await supabase.from("money_loan_payments").delete().eq("id", paymentId);
 
           const newPayments = targetLoan.payments.filter((p) => p.id !== paymentId);
           const newPaid = newPayments.reduce((s, x) => s + x.amount, 0);
@@ -1178,7 +1345,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 2. update loan
           await supabase
-            .from("loans")
+            .from("money_loans")
             .update({
               paid_amount: newPaid,
               remaining_amount: Math.max(0, targetLoan.totalAmount - newPaid),
@@ -1188,7 +1355,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             .eq("id", loanId);
 
           // 3. delete transaction
-          await supabase.from("transactions").delete().eq("loan_payment_id", paymentId);
+          await supabase.from("money_transactions").delete().eq("loan_payment_id", paymentId);
 
           patch((d) => {
             const updatedLoans = d.loans.map((loan) =>
@@ -1228,7 +1395,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 1. insert increase
           const { data: incRow } = await supabase
-            .from("loan_increases")
+            .from("money_loan_increases")
             .insert({ ...loanIncreaseToRow(inc, loanId, userId), account_id: accountId })
             .select()
             .single();
@@ -1242,7 +1409,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 2. update loan total
           await supabase
-            .from("loans")
+            .from("money_loans")
             .update({
               total_amount: newTotal,
               remaining_amount: Math.max(0, newTotal - paid),
@@ -1257,7 +1424,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           const catId = await resolveCategoryId(txCategory, !isReceivable);
 
           const { data: txRow } = await supabase
-            .from("transactions")
+            .from("money_transactions")
             .insert({
               title: isReceivable
                 ? `Additional Loan Given to ${targetLoan.contactName}`
@@ -1331,7 +1498,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           if (!targetIncrease) return;
 
           // 1. delete increase
-          await supabase.from("loan_increases").delete().eq("id", increaseId);
+          await supabase.from("money_loan_increases").delete().eq("id", increaseId);
 
           const newIncreases = targetLoan.increases?.filter((inc) => inc.id !== increaseId) ?? [];
           const newTotal = Math.max(0, targetLoan.totalAmount - targetIncrease.amount);
@@ -1341,7 +1508,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // 2. update loan total
           await supabase
-            .from("loans")
+            .from("money_loans")
             .update({
               total_amount: newTotal,
               remaining_amount: Math.max(0, newTotal - paid),
@@ -1351,7 +1518,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             .eq("id", loanId);
 
           // 3. delete transaction
-          await supabase.from("transactions").delete().eq("loan_increase_id", increaseId);
+          await supabase.from("money_transactions").delete().eq("loan_increase_id", increaseId);
 
           patch((d) => {
             const updatedLoans = d.loans.map((loan) =>
@@ -1386,24 +1553,24 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         try {
           // delete all existing user data
           await Promise.all([
-            supabase.from("transactions").delete().eq("user_id", userId),
-            supabase.from("transfers").delete().eq("user_id", userId),
-            supabase.from("wallets").delete().eq("user_id", userId),
-            supabase.from("loan_payments").delete().eq("user_id", userId),
-            supabase.from("loan_increases").delete().eq("user_id", userId),
-            supabase.from("loans").delete().eq("user_id", userId),
+            supabase.from("money_transactions").delete().eq("user_id", userId),
+            supabase.from("money_transfers").delete().eq("user_id", userId),
+            supabase.from("money_wallets").delete().eq("user_id", userId),
+            supabase.from("money_loan_payments").delete().eq("user_id", userId),
+            supabase.from("money_loan_increases").delete().eq("user_id", userId),
+            supabase.from("money_loans").delete().eq("user_id", userId),
           ]);
 
           // build category maps from both categories and user_categories tables
           const catNameToId: Record<string, string> = {};
           const { data: cats } = await supabase
-            .from("categories")
+            .from("money_categories")
             .select("id,name");
           (cats ?? []).forEach((c: any) => {
             catNameToId[c.name] = c.id;
           });
           const { data: userCats } = await supabase
-            .from("user_categories")
+            .from("money_user_categories")
             .select("id,name")
             .eq("user_id", userId);
           (userCats ?? []).forEach((c: any) => {
@@ -1414,7 +1581,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           const walletIdMap: Record<string, string> = {};
           for (const acc of next.accounts) {
             const { data: row } = await supabase
-              .from("wallets")
+              .from("money_wallets")
               .insert(accountToRow(acc, userId))
               .select()
               .single();
@@ -1425,7 +1592,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           for (const tx of next.transactions) {
             const walletId = walletIdMap[tx.accountId] ?? tx.accountId;
             const catId = catNameToId[tx.category] ?? null;
-            await supabase.from("transactions").insert({
+            await supabase.from("money_transactions").insert({
               ...transactionToRow({ ...tx, accountId: walletId }, userId, {}),
               category_id: catId,
             });
@@ -1433,7 +1600,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
           // insert transfers
           for (const tr of next.transfers) {
-            await supabase.from("transfers").insert(
+            await supabase.from("money_transfers").insert(
               transferToRow(
                 {
                   ...tr,
@@ -1449,7 +1616,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           for (const loan of next.loans) {
             const walletId = walletIdMap[loan.accountId] ?? loan.accountId;
             const { data: loanRow } = await supabase
-              .from("loans")
+              .from("money_loans")
               .insert(loanToRow({ ...loan, accountId: walletId }, userId))
               .select()
               .single();
@@ -1458,13 +1625,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             // insert loan payments
             for (const pay of loan.payments) {
               await supabase
-                .from("loan_payments")
+                .from("money_loan_payments")
                 .insert(loanPaymentToRow(pay, loanRow.id, userId));
             }
             // insert loan increases
             for (const inc of loan.increases ?? []) {
               await supabase
-                .from("loan_increases")
+                .from("money_loan_increases")
                 .insert(loanIncreaseToRow(inc, loanRow.id, userId));
             }
           }
@@ -1483,12 +1650,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         await Promise.all([
-          supabase.from("transactions").delete().eq("user_id", userId),
-          supabase.from("transfers").delete().eq("user_id", userId),
-          supabase.from("wallets").delete().eq("user_id", userId),
-          supabase.from("loan_payments").delete().eq("user_id", userId),
-          supabase.from("loan_increases").delete().eq("user_id", userId),
-          supabase.from("loans").delete().eq("user_id", userId),
+          supabase.from("money_transactions").delete().eq("user_id", userId),
+          supabase.from("money_transfers").delete().eq("user_id", userId),
+          supabase.from("money_wallets").delete().eq("user_id", userId),
+          supabase.from("money_loan_payments").delete().eq("user_id", userId),
+          supabase.from("money_loan_increases").delete().eq("user_id", userId),
+          supabase.from("money_loans").delete().eq("user_id", userId),
         ]);
         setData(emptyAppData());
       } catch (err) {
@@ -1517,7 +1684,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       // Insert into user_categories table
       const { data, error } = await supabase
-        .from("user_categories")
+        .from("money_user_categories")
         .insert({
           name: trimmed,
           is_income: isIncome,
@@ -1560,7 +1727,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       if (!trimmed) return;
 
       const { error } = await supabase
-        .from("user_categories")
+        .from("money_user_categories")
         .update({ name: trimmed, updated_at: new Date().toISOString() })
         .eq("id", id)
         .eq("user_id", userId);
@@ -1587,7 +1754,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
       // Clean up any category_settings rows for this category (safety)
       await supabase
-        .from("category_settings")
+        .from("money_category_settings")
         .delete()
         .eq("category_id", id)
         .eq("user_id", userId);
@@ -1595,7 +1762,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       // Unlink any transactions still referencing this category to avoid the
       // FK constraint (transactions_category_id_fkey) from blocking the delete.
       const { error: unlinkError } = await supabase
-        .from("transactions")
+        .from("money_transactions")
         .update({ category_id: null })
         .eq("category_id", id)
         .eq("user_id", userId);
@@ -1606,7 +1773,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       }
 
       const { error } = await supabase
-        .from("user_categories")
+        .from("money_user_categories")
         .delete()
         .eq("id", id)
         .eq("user_id", userId);
@@ -1639,7 +1806,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         // ── Default category: use category_settings table ──────────────
         if (enabled) {
           const { error } = await supabase
-            .from("category_settings")
+            .from("money_category_settings")
             .delete()
             .eq("user_id", userId)
             .eq("category_id", id);
@@ -1649,7 +1816,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           }
         } else {
           const { error } = await supabase
-            .from("category_settings")
+            .from("money_category_settings")
             .upsert(
               { user_id: userId, category_id: id, is_enabled: false },
               { onConflict: "user_id,category_id" },
@@ -1662,7 +1829,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       } else {
         // ── User custom category: toggle user_categories.is_enabled ──
         const { error } = await supabase
-          .from("user_categories")
+          .from("money_user_categories")
           .update({ is_enabled: enabled, updated_at: new Date().toISOString() })
           .eq("id", id)
           .eq("user_id", userId);
@@ -1717,6 +1884,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       deleteTransaction,
       addTransfer,
       deleteTransfer,
+      createTransferApi,
+      updateTransferApi,
+      deleteTransferApi,
       addAccount,
       updateAccount,
       deleteAccount,
@@ -1733,8 +1903,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       updateCategory,
       deleteCategory,
       toggleCategory,
+      ensureWallet,
+      ensureSavingsWallet,
     }),
     [
+      ensureWallet,
+      ensureSavingsWallet,
       data,
       ready,
       categories,
@@ -1746,6 +1920,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       deleteTransaction,
       addTransfer,
       deleteTransfer,
+      createTransferApi,
+      updateTransferApi,
+      deleteTransferApi,
       addAccount,
       updateAccount,
       deleteAccount,
