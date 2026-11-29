@@ -7,17 +7,20 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 ## Features
 
 ### 1. Home Dashboard (`/`)
+
 - **Key Financial Metrics**: Monthly Income, Monthly Expense, and Final Balance at a glance.
 - **Quick Add Transaction**: Instant dialog to record income or expenses.
 - **Recent Activity Feed**: Last 6 transactions with category badges and account icons.
 
 ### 2. Wallets & Accounts (`/wallets`)
+
 - **Supported Accounts**: Cash, Bank, Bkash, Nagad, Rocket.
 - Add custom wallets with opening balances, custom colors, and icons.
 - Live total balance calculation across all accounts.
 - Balance auto-syncs in DB via PostgreSQL triggers.
 
 ### 3. Charts & Analytics (`/chart`)
+
 - **Time Range Filters**: Today, This Week, 15 Days, This Month, 3 Months, 6 Months, This Year, Custom Range.
 - **Visual Analytics**:
   - Income vs Expense Area Chart
@@ -30,6 +33,7 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 - **Savings Rate** with target benchmark (> 20%).
 
 ### 4. Internal Money Transfers (`/transfer`)
+
 - Record transfers between any two accounts.
 - Auto-decrements source, increments destination.
 - **Transfer Charges**: Auto-calculated percentage-based fees and flat fees from DB (`transfer_charges` table).
@@ -37,6 +41,7 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 - Transfer log with date and direction indicators.
 
 ### 5. Transaction Management (`/transactions`)
+
 - **Table View**: Date, Title, Account, Category, Type, Amount.
 - **Universal Search**: Searches across date, title, account, category, type, and amount.
 - **Multi-Filter**: Time range, type, account, category.
@@ -44,6 +49,7 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 - **PDF Export** for filtered transactions.
 
 ### 6. Loan Management (`/loan`)
+
 - Track receivable and payable loans.
 - Record payments and loan increases.
 - Status tracking: Active, Overdue, Completed.
@@ -51,10 +57,12 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 - Flat fee charges on loan creation/increase for MFS accounts.
 
 ### 7. Monthly Calendar (`/calendar`)
+
 - Visual monthly calendar with daily income/expense totals.
 - Select any date to view transactions.
 
 ### 8. Notifications (`/notifications`)
+
 - **Dynamic Reminder System**:
   - Loan overdue / due today / due soon alerts.
   - Low wallet balance warnings.
@@ -64,6 +72,7 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 - Mark as read / mark all read (persisted in localStorage per user).
 
 ### 9. Category Manager (Settings)
+
 - **Default Categories**: Shared, read-only categories seeded in DB.
 - **Custom Categories**: User-owned categories stored in `user_categories` table.
 - Add, edit, delete custom categories.
@@ -72,17 +81,19 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 - Custom categories are private to each user.
 
 ### 10. Profile & Settings (`/settings`)
+
 - User profile with avatar.
 - **Password Change** (verifies current password, updates via Supabase Auth).
 - Appearance toggle (Light/Dark mode).
 - Category Manager access.
 
 ### 11. Savings Goals (`/savings`)
+
 - **Goal Tracking**: Create savings goals with a target amount and optional deadline (e.g., New Laptop, Emergency Fund).
 - **Contribution Log**: Add savings from any wallet — the amount is deducted from the selected wallet balance automatically.
 - **Live Progress**: Progress bar with percentage, remaining amount, remaining days, and required daily/monthly saving targets.
 - **Goal Status**: Auto-computed status based on saving pace — `On Track`, `Slightly Behind`, `At Risk`, `Overdue`, or `Completed` — with a dynamic status message.
-- **Goal Detail View** (`/savings/$name`): Saving history table (date, wallet, amount, note), sortable, with edit/delete for contributions.
+- **Goal Detail View** (`/savings/[name]`): Saving history table (date, wallet, amount, note), sortable, with edit/delete for contributions.
 - **PDF Export**: Download a savings report per goal.
 - **Summary Cards**: Total Saved, Active Goals, Completed, and Available Balance. Tabs for Active / Completed / All goals.
 
@@ -98,35 +109,35 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 
 ## Default Categories
 
-| Income | Expense |
-| :--- | :--- |
-| Salary | Food |
-| Freelancing | Groceries |
-| Business | Shopping |
-| Investment | Clothing |
-| Gift | Transport |
-| Bonus | Mobile Recharge |
-| Loan Taken | Internet Bill |
-| Loan Repayment | Electricity |
-| Others | Gas |
-| | Rent |
-| | Education |
-| | Tuition |
-| | Medicine |
-| | Loan Given |
-| | Loan Payment |
-| | EMI |
-| | Savings |
-| | Entertainment |
-| | Travel |
-| | Others |
+| Income         | Expense         |
+| :------------- | :-------------- |
+| Salary         | Food            |
+| Freelancing    | Groceries       |
+| Business       | Shopping        |
+| Investment     | Clothing        |
+| Gift           | Transport       |
+| Bonus          | Mobile Recharge |
+| Loan Taken     | Internet Bill   |
+| Loan Repayment | Electricity     |
+| Others         | Gas             |
+|                | Rent            |
+|                | Education       |
+|                | Tuition         |
+|                | Medicine        |
+|                | Loan Given      |
+|                | Loan Payment    |
+|                | EMI             |
+|                | Savings         |
+|                | Entertainment   |
+|                | Travel          |
+|                | Others          |
 
 ---
 
 ## Tech Stack
 
-- **Core**: React 18 + Vite + TypeScript
-- **Routing**: TanStack Router (File-based)
+- **Core**: React 19 + Next.js 16 + JavaScript
+- **Routing**: Next.js App Router
 - **Backend**: [Supabase](https://supabase.com/) (Auth + PostgreSQL + Row Level Security)
 - **Styling**: Tailwind CSS v4 + shadcn/ui + Radix UI primitives
 - **Icons**: Lucide Icons
@@ -142,6 +153,7 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 ## Database Schema
 
 ### Tables
+
 - **users** — Auth profiles (auto-created on signup)
 - **categories** — Shared default categories (read-only, `user_id` column removed)
 - **user_categories** — User-owned custom categories with enable/disable
@@ -158,15 +170,18 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 - **saving_contributions** — Per-goal savings entries linked to wallets
 
 ### Category System
+
 - **Default categories** (`categories` table): Shared across all users, stored once with `user_id = NULL`. Read-only.
 - **Custom categories** (`user_categories` table): Per-user, full CRUD. Each user has their own custom categories.
 - **Category settings** (`category_settings` table): Per-user toggle to enable/disable default categories. No row = enabled. Row with `is_enabled = false` = disabled.
 - When displaying, both default and custom categories are merged into a single list.
 
 ### Key Triggers
+
 - **`trg_sync_balance_on_tx`** / **`trg_sync_balance_on_transfer`** — Auto-syncs `current_balance` on wallets.
 
 ### RLS Policies
+
 - Users can only read/write their own data.
 - Default categories (`categories` table) are readable by all.
 - Custom categories (`user_categories`) are private per user.
@@ -176,8 +191,9 @@ A modern personal finance application tailored for Bangladesh. Track daily incom
 ## Installation
 
 ### Prerequisites
-- Node.js v18+
-- npm or bun
+
+- Node.js v20.9+
+- npm
 
 ### Setup
 
@@ -193,15 +209,15 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:5173`.
+Visit `http://localhost:3000`.
 
 ### Environment Variables
 
-Create `.env`:
+Create `.env.local`:
 
 ```env
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
 ### Database Setup
@@ -285,9 +301,10 @@ CREATE TRIGGER trg_sync_balance_on_transfer
 
 ```bash
 npm run build
+npm run start
 ```
 
-Output in `dist/`. Deploy to Vercel, Netlify, or any static host.
+The production build is written to `.next/`. Deploy to Vercel or any Node.js host that supports Next.js.
 
 ---
 
@@ -295,36 +312,39 @@ Output in `dist/`. Deploy to Vercel, Netlify, or any static host.
 
 ```
 src/
+├── app/                # Next.js App Router
+│   ├── layout.jsx      # Root layout, metadata and providers
+│   ├── page.jsx        # Home Dashboard
+│   ├── auth/           # Sign in / sign up
+│   ├── chart/          # Charts & Analytics
+│   ├── transactions/   # Transaction Table
+│   ├── wallets/        # Wallet Management
+│   ├── transfer/       # Internal Transfers
+│   ├── loan/           # Loan Manager
+│   ├── savings/        # Savings Goals (and [name] detail page)
+│   ├── calendar/       # Monthly Calendar
+│   ├── notifications/  # Notification Center
+│   └── settings/       # Profile & Settings
+├── views/              # Client page components rendered by app routes
 ├── components/         # UI components
 │   ├── ui/             # shadcn/ui primitives
-│   ├── AccountIcon.tsx # Brand logos for Cash, Bank, MFS
-│   ├── CategoryManager.tsx # Category CRUD dialog
-│   ├── TransactionDialog.tsx # Add/Edit transaction modal
-│   └── ui-kit.tsx      # StatCard, Panel, EmptyState, PageHeader
+│   ├── loan/           # Loan cards, dialogs and detail views
+│   ├── savings/        # Savings goal cards and dialogs
+│   ├── AccountIcon.jsx # Brand logos for Cash, Bank, MFS
+│   ├── CategoryManager.jsx # Category CRUD dialog
+│   ├── TransactionDialog.jsx # Add/Edit transaction modal
+│   └── ui-kit.jsx      # StatCard, Panel, EmptyState, PageHeader
 ├── context/            # React Context providers
-│   ├── AuthContext.tsx  # Supabase Auth (signup, login, password change)
-│   ├── FinanceContext.tsx # Central data state + CRUD
-│   ├── NotificationContext.tsx # Dynamic notifications
-│   └── ThemeContext.tsx # Light/Dark mode
+│   ├── AuthContext.jsx  # Supabase Auth (signup, login, password change)
+│   ├── FinanceContext.jsx # Central data state + CRUD
+│   ├── NotificationContext.jsx # Dynamic notifications
+│   ├── SavingsContext.jsx # Savings goals and contributions
+│   └── ThemeContext.jsx # Light/Dark mode
 ├── hooks/              # Custom hooks (useBalances)
 ├── layouts/            # AppLayout (sidebar + mobile nav)
-├── routes/             # TanStack file-based routes
-│   ├── index.tsx       # Home Dashboard
-│   ├── chart.tsx       # Charts & Analytics
-│   ├── transactions.tsx # Transaction Table
-│   ├── wallets.tsx     # Wallet Management
-│   ├── transfer.tsx    # Internal Transfers
-│   ├── loan.tsx        # Loan List
-│   ├── LoanDetail.tsx  # Loan Detail View
-│   ├── LoanFormDialog.tsx # Loan creation form
-│   ├── dialogs.tsx     # Payment & Increase dialogs
-│   ├── calendar.tsx    # Monthly Calendar
-│   ├── notifications.tsx # Notification Center
-│   └── settings.tsx    # Profile & Settings
-├── types/              # TypeScript types
-│   └── notifications.ts # Notification types
-├── utils/              # Finance calculations, PDF export
-└── lib/                # Supabase client, utilities
+├── constants/          # Accounts, categories and app constants
+├── utils/              # Finance calculations, loan helpers, PDF export
+└── lib/                # Supabase client, date and utility helpers
 ```
 
 ---

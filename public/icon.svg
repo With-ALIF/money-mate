@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="50%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="256" y1="96" x2="416" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="glossGrad" x1="256" y1="0" x2="256" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- App Icon Squircle Base -->
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)" />
+  <rect width="512" height="512" rx="116" fill="url(#glossGrad)" />
+  <rect x="6" y="6" width="500" height="500" rx="110" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="4" />
+
+  <!-- Subtle Wallet Card Backing -->
+  <rect x="96" y="128" width="320" height="256" rx="44" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="4" />
+
+  <!-- Bold Geometric "M" Monogram -->
+  <path
+    d="M140 344V192C140 176.536 152.536 164 168 164H180.686C189.173 164 197.2 167.85 202.517 174.467L256 241L309.483 174.467C314.8 167.85 322.827 164 331.314 164H344C359.464 164 372 176.536 372 192V344C372 355.046 363.046 364 352 364H336C324.954 364 316 355.046 316 344V248L271.569 302.775C263.562 312.641 248.438 312.641 240.431 302.775L196 248V344C196 355.046 187.046 364 176 364H160C148.954 364 140 355.046 140 344Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Emerald Coin / Growth Accent Badge -->
+  <circle cx="384" cy="128" r="34" fill="url(#accentGrad)" stroke="#1E3A8A" stroke-width="10" />
+  <circle cx="384" cy="128" r="12" fill="#FFFFFF" fill-opacity="0.9" />
+</svg>

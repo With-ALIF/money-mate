@@ -56,7 +56,8 @@
   --color-primary-soft: var(--primary-soft);
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --shadow-card: 0 1px 2px oklch(0.2 0.04 265 / 0.04), 0 8px 24px -12px oklch(0.2 0.04 265 / 0.12);
-  --shadow-card-hover: 0 2px 6px oklch(0.2 0.04 265 / 0.06), 0 18px 40px -16px oklch(0.2 0.04 265 / 0.22);
+  --shadow-card-hover:
+    0 2px 6px oklch(0.2 0.04 265 / 0.06), 0 18px 40px -16px oklch(0.2 0.04 265 / 0.22);
 }
 
 :root {

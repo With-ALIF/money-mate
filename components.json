@@ -1,8 +1,8 @@
 {
   "$schema": "https://ui.shadcn.com/schema.json",
   "style": "new-york",
-  "rsc": false,
-  "tsx": true,
+  "rsc": true,
+  "tsx": false,
   "tailwind": {
     "css": "src/styles.css",
     "baseColor": "slate",
