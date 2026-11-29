@@ -152,7 +152,7 @@ export function CategoryManager({ open, onOpenChange }) {
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-4 pb-5">
-          {/* Tabs + Search */}
+          {}
           <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex gap-1 rounded-xl bg-muted p-1">
               {tabs.map((t) => (
@@ -186,7 +186,7 @@ export function CategoryManager({ open, onOpenChange }) {
             </div>
           </div>
 
-          {/* Add buttons */}
+          {}
           <div className="mb-3 flex gap-2">
             <Button
               size="sm"
@@ -206,7 +206,7 @@ export function CategoryManager({ open, onOpenChange }) {
             </Button>
           </div>
 
-          {/* Inline add/edit form */}
+          {}
           {formVisible && (
             <form
               onSubmit={handleSubmit}
@@ -272,7 +272,7 @@ export function CategoryManager({ open, onOpenChange }) {
             </form>
           )}
 
-          {/* Category list */}
+          {}
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
             {filtered.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-10 text-center">
@@ -309,7 +309,7 @@ export function CategoryManager({ open, onOpenChange }) {
                     </p>
                   </div>
 
-                  {/* Toggle — for all categories */}
+                  {}
                   <button
                     type="button"
                     onClick={() => handleToggle(cat.id, !cat.is_enabled)}
@@ -353,7 +353,7 @@ export function CategoryManager({ open, onOpenChange }) {
         </div>
       </DialogContent>
 
-      {/* Delete Confirm */}
+      {}
       <AlertDialog open={!!pendingDelete} onOpenChange={(v) => !v && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

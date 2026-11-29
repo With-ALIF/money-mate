@@ -13,7 +13,7 @@ import { DEFAULT_ACCOUNTS } from "@/constants";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { today } from "@/lib/date";
-/* ─── helpers ──────────────────────────────────────────────── */
+
 const PROVIDER_MAP = {
   cash: "a0000000-0000-0000-0000-000000000001",
   bkash: "a0000000-0000-0000-0000-000000000002",
@@ -26,7 +26,7 @@ function computeLoanStatus(isCompleted, paidAmount, totalAmount, dueDate) {
   if (dueDate && dueDate < today()) return "overdue";
   return "active";
 }
-/* ─── supabase row → app type mappers ─────────────────────── */
+
 function rowToAccount(r) {
   return {
     id: r.id,
@@ -100,7 +100,7 @@ function rowToLoanIncrease(r) {
     isSpecialNumber: r.is_special_number ?? true,
   };
 }
-/* ─── supabase row → insert mappers ───────────────────────── */
+
 function accountToRow(a, userId) {
   return {
     name: a.name,
@@ -171,7 +171,7 @@ function loanIncreaseToRow(inc, loanId, userId) {
   };
 }
 const FinanceContext = createContext(null);
-/* ─── empty/default app data ───────────────────────────────── */
+
 function emptyAppData() {
   return {
     accounts: [],
@@ -180,7 +180,7 @@ function emptyAppData() {
     loans: [],
   };
 }
-/* ─── category cache key: name (case-insensitive) + income flag ─── */
+
 function catKey(name, isIncome) {
   return `${name.trim().toLowerCase()}|${isIncome ? "income" : "expense"}`;
 }
@@ -678,7 +678,6 @@ export function FinanceProvider({ children }) {
       if (!userId) return;
       (async () => {
         try {
-          // Auto-create wallets if they are virtual provider accounts
           const fromId = await ensureWallet(t.fromAccountId);
           const toId = await ensureWallet(t.toAccountId);
           const resolved = { ...t, fromAccountId: fromId, toAccountId: toId };
@@ -706,7 +705,7 @@ export function FinanceProvider({ children }) {
       (async () => {
         try {
           const transfer = data.transfers.find((t) => t.id === id);
-          // Check for linked savings contribution or withdrawal
+
           const [{ data: linkedContrib }, { data: linkedWithdraw }] = await Promise.all([
             supabase
               .from("money_saving_contributions")
@@ -726,7 +725,7 @@ export function FinanceProvider({ children }) {
             await supabase.from("money_savings_withdrawals").delete().eq("id", linkedWithdraw.id);
           }
           await supabase.from("money_transfers").delete().eq("id", id);
-          // Find and delete the associated "Transfer Charge" transaction
+
           let chargeId = null;
           if (transfer) {
             const chargeTx = data.transactions.find(
@@ -748,7 +747,7 @@ export function FinanceProvider({ children }) {
               ? d.transactions.filter((x) => x.id !== chargeId)
               : d.transactions,
           }));
-          // Sync goal totals if a linked record was deleted
+
           const goalId = linkedContrib?.goal_id ?? linkedWithdraw?.goal_id;
           if (goalId) {
             const [contribs, withdraws] = await Promise.all([
@@ -858,9 +857,8 @@ export function FinanceProvider({ children }) {
       if (!userId) return;
       (async () => {
         try {
-          // delete related transactions
           await supabase.from("money_transactions").delete().eq("wallet_id", id);
-          // delete related transfers
+
           await supabase
             .from("money_transfers")
             .delete()

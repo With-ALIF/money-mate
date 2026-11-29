@@ -2,12 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-/**
- * Returns initial according to priority rules:
- * 1. First letter of display_name
- * 2. First letter of email
- * 3. Default "U"
- */
+
 export function getAvatarInitial(displayName, email) {
   if (displayName && displayName.trim().length > 0) {
     return displayName.trim().charAt(0).toUpperCase();
@@ -19,7 +14,7 @@ export function getAvatarInitial(displayName, email) {
 }
 export function UserAvatar({ photoUrl, displayName, email, className, alt = "User Avatar" }) {
   const [imgError, setImgError] = useState(false);
-  // Reset error state whenever photoUrl prop changes
+
   useEffect(() => {
     setImgError(false);
   }, [photoUrl]);

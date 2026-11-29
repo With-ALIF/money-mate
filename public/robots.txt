@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /settings
+Disallow: /api/
+
+Sitemap: https://bdmoneymate.vercel.app/sitemap.xml

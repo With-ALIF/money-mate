@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useFinance } from "@/context/FinanceContext";
 import { accountBalance, formatMoney } from "@/utils/finance";
-/** Derived balances + a currency formatter bound to settings. */
+
 export function useBalances() {
   const { accounts, transactions, transfers } = useFinance();
   return useMemo(() => {

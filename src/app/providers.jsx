@@ -1,19 +1,18 @@
 "use client";
 
-import { ThemeProvider } from "@/context/ThemeContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { FinanceProvider } from "@/context/FinanceContext";
+import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { Toaster } from "@/components/ui/sonner";
 
 export default function Providers({ children }) {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <FinanceProvider>
-          {children}
-          <Toaster position="top-center" richColors />
-        </FinanceProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <AuthProvider>
+      <FinanceProvider>
+        {children}
+        <Toaster position="top-center" richColors />
+        <ServiceWorkerRegistrar />
+      </FinanceProvider>
+    </AuthProvider>
   );
 }

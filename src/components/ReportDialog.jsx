@@ -40,7 +40,7 @@ const PRESETS = [
     to: () => now().format("YYYY-MM-DD"),
   },
 ];
-/** Generates an income / expense PDF report over a custom date range. */
+
 export function ReportDialog({ open, onOpenChange }) {
   const { transactions } = useFinance();
   const b = useBalances();

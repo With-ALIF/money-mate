@@ -15,7 +15,6 @@ import {
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { TransactionDialog } from "@/components/TransactionDialog";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/context/AuthContext";
 import { UserAvatar } from "@/components/UserAvatar";
 const NAV = [
@@ -31,7 +30,7 @@ export function AppLayout({ children }) {
   const [open, setOpen] = useState(false);
   const { ready, user } = useAuth();
   const router = useRouter();
-  // Local auth gate: unauthenticated visitors land on the sign in / sign up page.
+
   useEffect(() => {
     if (ready && !user) router.replace("/auth");
   }, [ready, user, router]);
@@ -44,7 +43,7 @@ export function AppLayout({ children }) {
   }
   return (
     <div className="min-h-screen bg-background">
-      {/* Desktop sidebar */}
+      {}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-sidebar px-4 py-6 lg:flex">
         <Brand />
         <nav className="mt-8 flex flex-1 flex-col gap-1">
@@ -63,11 +62,7 @@ export function AppLayout({ children }) {
           ))}
         </nav>
 
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2">
-          <span className="text-xs font-medium text-muted-foreground">Appearance</span>
-          <ThemeToggle />
-        </div>
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-card p-2.5">
+        <div className="mt-auto flex items-center gap-2 rounded-xl border border-border bg-card p-2.5">
           <UserAvatar
             photoUrl={user.photoUrl}
             displayName={user.displayName}
@@ -81,11 +76,10 @@ export function AppLayout({ children }) {
         </div>
       </aside>
 
-      {/* Mobile top bar */}
+      {}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-card/90 px-4 py-3 backdrop-blur lg:hidden">
         <Brand />
         <div className="flex items-center gap-2">
-          <ThemeToggle />
           {pathname === "/dashboard" && (
             <button
               onClick={() => setOpen(true)}
@@ -106,7 +100,7 @@ export function AppLayout({ children }) {
 
       <main className="px-4 pb-28 pt-5 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8">{children}</main>
 
-      {/* Mobile bottom navigation */}
+      {}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-9 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link

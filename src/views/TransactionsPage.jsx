@@ -141,12 +141,12 @@ function TransactionsPage() {
     [rows],
   );
   const finalBalance = totalIncome - totalExpense;
-  // Reset to page 1 when filters change
+
   const resetPage = () => setPage(1);
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageRows = rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  // PDF generation for current filtered transactions
+
   const generatePDFDirect = async () => {
     if (!rows.length) {
       toast.error("No transactions to export");

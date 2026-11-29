@@ -8,7 +8,7 @@ import {
   Building2,
   Banknote,
 } from "lucide-react";
-/** Icon registry used by accounts (stored as string keys in local storage). */
+
 export const ACCOUNT_ICONS = {
   wallet: Wallet,
   smartphone: Smartphone,
@@ -19,7 +19,7 @@ export const ACCOUNT_ICONS = {
   building: Building2,
   banknote: Banknote,
 };
-/** Direct image logos for accounts and MFS services */
+
 export const ACCOUNT_LOGOS = {
   cash: "/logos/cash.png",
   bkash: "/logos/bkash.png",
@@ -98,7 +98,7 @@ export const DEFAULT_ACCOUNTS = [
     providerId: "a0000000-0000-0000-0000-000000000006",
   },
 ];
-/** Maps payment_providers.id → default UI properties for virtual (no wallet yet) accounts */
+
 export const PROVIDER_DEFAULTS = {
   "a0000000-0000-0000-0000-000000000001": {
     name: "Cash",

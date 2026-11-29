@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-/** Formatting + derived-data helpers. */
+
 export function formatMoney(amount, currency = "৳", locale = "en-US") {
   const n = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 0,

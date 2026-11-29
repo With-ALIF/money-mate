@@ -27,13 +27,12 @@ function mapUser(authUser, profile) {
 }
 async function fetchDbProfile(userId) {
   try {
-    // 1. Fetch from `profiles` table first
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
       .select("display_name, email, role")
       .eq("id", userId)
       .maybeSingle();
-    // 2. Fetch photo from `user_photos` (global photo table)
+
     const { data: photoData } = await supabase
       .from("user_photos")
       .select("photo_url")
@@ -45,7 +44,7 @@ async function fetchDbProfile(userId) {
         photo_url: photoData?.photo_url ?? null,
       };
     }
-    // 3. Fallback to `users` table
+
     const { data: userData } = await supabase
       .from("users")
       .select("full_name, email")

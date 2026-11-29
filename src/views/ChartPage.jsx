@@ -44,7 +44,7 @@ function ChartPage() {
     now().subtract(30, "day").format("YYYY-MM-DD"),
   );
   const [customTo, setCustomTo] = useState(() => now().format("YYYY-MM-DD"));
-  // Filter transactions based on selected range
+
   const filteredTxs = useMemo(() => {
     const cur = now();
     return transactions.filter((t) => {
@@ -70,7 +70,7 @@ function ChartPage() {
   const netSavings = totalIncome - totalExpense;
   const savingsRate =
     totalIncome > 0 ? Math.max(0, Math.round((netSavings / totalIncome) * 100)) : 0;
-  // Monthly / Period chart data
+
   const chartData = useMemo(() => {
     if (range === "today") {
       const d = now();
@@ -143,7 +143,7 @@ function ChartPage() {
       };
     });
   }, [filteredTxs, range, customFrom, customTo]);
-  // Daily trend based on selected range
+
   const dayCount = useMemo(() => {
     if (range === "today") return 1;
     if (range === "this_week") return now().day() + 1;
@@ -170,12 +170,12 @@ function ChartPage() {
       };
     });
   }, [filteredTxs, dayCount, range, customFrom]);
-  // Expense by Category
+
   const categoryData = useMemo(() => {
     const expenses = filteredTxs.filter((t) => t.type === "expense");
     return groupByCategory(expenses);
   }, [filteredTxs]);
-  // Income by Category
+
   const incomeData = useMemo(() => {
     const incomes = filteredTxs.filter((t) => t.type === "income");
     return groupByCategory(incomes);

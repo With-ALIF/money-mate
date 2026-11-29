@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-/** Reusable premium stat card. */
+
 export function StatCard({ label, value, icon: Icon, tone = "default", hint, className }) {
   const tones = {
     default: "bg-muted text-foreground",
@@ -29,7 +29,7 @@ export function StatCard({ label, value, icon: Icon, tone = "default", hint, cla
     </div>
   );
 }
-/** Section wrapper with title. */
+
 export function Panel({ title, action, children, className }) {
   return (
     <section className={cn("card-surface p-4 sm:p-5", className)}>
@@ -43,7 +43,7 @@ export function Panel({ title, action, children, className }) {
     </section>
   );
 }
-/** Friendly empty state. */
+
 export function EmptyState({ icon: Icon, title, description, action }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-12 text-center">

@@ -37,7 +37,7 @@ export async function generatePdfReport(o) {
     const resp = await fetch(fontUrl);
     const buffer = await resp.arrayBuffer();
     const uint8 = new Uint8Array(buffer);
-    // Chunked base64 encoding — avoids call stack overflow on large buffers
+
     let binary = "";
     const chunkSize = 8192;
     for (let i = 0; i < uint8.length; i += chunkSize) {

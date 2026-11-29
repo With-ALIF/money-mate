@@ -4,8 +4,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import dayjs from "dayjs";
 import {
   LogOut,
-  Sun,
-  Moon,
   ChevronRight,
   ChevronDown,
   Lock,
@@ -23,7 +21,6 @@ import {
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader, Panel } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useFinance } from "@/context/FinanceContext";
 import { now } from "@/lib/date";
 import { Button } from "@/components/ui/button";
@@ -47,7 +44,6 @@ import {
 } from "@/components/ui/alert-dialog";
 function ProfilePage() {
   const { user, signOut, updatePassword, refetchProfile } = useAuth();
-  const { theme, setTheme } = useTheme();
   const { categories } = useFinance();
   const [catOpen, setCatOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -144,7 +140,7 @@ function ProfilePage() {
           canvas.height = h;
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, w, h);
-          // Export as JPEG data URL (quality 0.85 keeps it small)
+
           const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
           resolve(dataUrl);
         };
@@ -156,25 +152,24 @@ function ProfilePage() {
   const handleFileUpload = useCallback(
     async (file) => {
       if (!user?.id) return;
-      // Validate file type
+
       const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
       if (!allowedTypes.includes(file.type)) {
         toast.error("Only JPG, PNG, WebP, and GIF images are allowed");
         return;
       }
-      // Validate file size (max 5MB before compression)
+
       if (file.size > 5 * 1024 * 1024) {
         toast.error("Image must be smaller than 5MB");
         return;
       }
-      // Show preview
+
       const objectUrl = URL.createObjectURL(file);
       setPreviewFile(objectUrl);
       setUploadingPhoto(true);
       try {
-        // Compress & resize to 256×256 data URL
         const dataUrl = await compressImage(file, 256);
-        // Save directly to user_photos via RPC
+
         const { error } = await supabase.rpc("upsert_user_photo", {
           p_user_id: user.id,
           p_photo_url: dataUrl,
@@ -223,7 +218,7 @@ function ProfilePage() {
     (e) => {
       const file = e.target.files?.[0];
       if (file) handleFileUpload(file);
-      // Reset input so the same file can be re-selected
+
       e.target.value = "";
     },
     [handleFileUpload],
@@ -233,7 +228,7 @@ function ProfilePage() {
       <PageHeader title="Profile" subtitle="Your account and preferences" />
 
       <div className="mx-auto max-w-2xl space-y-5">
-        {/* Profile hero */}
+        {}
         <div className="flex flex-col items-center text-center">
           <UserAvatar
             photoUrl={user?.photoUrl}
@@ -248,7 +243,7 @@ function ProfilePage() {
           <p className="mt-1 text-xs text-muted-foreground">Member since {memberSince}</p>
         </div>
 
-        {/* Account Information */}
+        {}
         <Panel>
           <h3 className="mb-4 text-sm font-bold">Account Information</h3>
           <div className="space-y-5">
@@ -274,34 +269,10 @@ function ProfilePage() {
                 />
               </div>
             </div>
-
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Appearance
-              </Label>
-              <div className="grid grid-cols-2 gap-3">
-                {["light", "dark"].map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTheme(t)}
-                    className={cn(
-                      "flex items-center gap-2 rounded-xl border p-3 text-sm font-semibold capitalize transition-colors",
-                      theme === t
-                        ? "border-primary bg-primary-soft text-primary"
-                        : "border-border bg-card text-muted-foreground",
-                    )}
-                  >
-                    {t === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                    {t} mode
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         </Panel>
 
-        {/* Profile Photo */}
+        {}
         <Panel className="transition-colors">
           <div
             className="flex cursor-pointer items-center justify-between"
@@ -346,7 +317,7 @@ function ProfilePage() {
 
           {photoOpen && (
             <div className="mt-4 border-t border-border pt-4">
-              {/* Current Avatar Preview */}
+              {}
               <div className="mb-4 flex items-center gap-3">
                 <UserAvatar
                   photoUrl={previewFile || user?.photoUrl}
@@ -364,7 +335,7 @@ function ProfilePage() {
                 </div>
               </div>
 
-              {/* Tab Switcher */}
+              {}
               <div className="mb-3 flex rounded-lg bg-muted p-0.5">
                 <button
                   type="button"
@@ -394,7 +365,7 @@ function ProfilePage() {
                 </button>
               </div>
 
-              {/* Upload Tab */}
+              {}
               {photoTab === "upload" && (
                 <div className="space-y-3">
                   <input
@@ -444,7 +415,7 @@ function ProfilePage() {
                 </div>
               )}
 
-              {/* URL Tab */}
+              {}
               {photoTab === "url" && (
                 <div className="space-y-3">
                   <div className="space-y-1.5">
@@ -481,7 +452,7 @@ function ProfilePage() {
           )}
         </Panel>
 
-        {/* Remove Photo Confirmation Dialog */}
+        {}
         <AlertDialog open={confirmRemoveOpen} onOpenChange={setConfirmRemoveOpen}>
           <AlertDialogContent className="rounded-2xl sm:max-w-md">
             <AlertDialogHeader>
@@ -503,10 +474,10 @@ function ProfilePage() {
           </AlertDialogContent>
         </AlertDialog>
 
-        {/* About Section */}
+        {}
         <AboutSection />
 
-        {/* Change Password */}
+        {}
         <Panel>
           <div className="mb-4 flex items-center gap-2">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-warning-soft text-warning">
@@ -561,7 +532,7 @@ function ProfilePage() {
           </form>
         </Panel>
 
-        {/* Category Manager */}
+        {}
         <button type="button" onClick={() => setCatOpen(true)} className="w-full text-left">
           <Panel className="transition-colors hover:bg-accent/50">
             <div className="flex items-center justify-between">
@@ -582,7 +553,7 @@ function ProfilePage() {
         </button>
         <CategoryManager open={catOpen} onOpenChange={setCatOpen} />
 
-        {/* Logout */}
+        {}
         <Button variant="destructive" className="w-full" onClick={signOut}>
           <LogOut className="mr-2 h-4 w-4" /> Log Out
         </Button>
@@ -622,7 +593,6 @@ const ABOUT_CONTENT = {
           "Track loans with detailed payment history",
           "Understand your spending through visual charts and calendar views",
           "Create and manage your own custom categories",
-          "Switch between Light and Dark themes",
         ],
       },
       {
