@@ -173,6 +173,17 @@ export function AuthProvider({ children }) {
         const { error } = await supabase.auth.updateUser({ password: newPassword });
         if (error) throw error;
       },
+      async verifyPassword(password) {
+        const email = currentAuthUser?.email;
+        if (!email) throw new Error("No authenticated user");
+        if (!password) throw new Error("Password is required");
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw new Error("Incorrect password");
+        return true;
+      },
       refetchProfile,
     }),
     [ready, user, refetchProfile, currentAuthUser],

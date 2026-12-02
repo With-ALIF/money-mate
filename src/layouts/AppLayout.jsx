@@ -11,6 +11,7 @@ import {
   User,
   Plus,
   Loader2,
+  LogOut,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,7 @@ const NAV = [
 export function AppLayout({ children }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const { ready, user } = useAuth();
+  const { ready, user, signOut } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -62,17 +63,27 @@ export function AppLayout({ children }) {
           ))}
         </nav>
 
-        <div className="mt-auto flex items-center gap-2 rounded-xl border border-border bg-card p-2.5">
-          <UserAvatar
-            photoUrl={user.photoUrl}
-            displayName={user.displayName}
-            email={user.email}
-            className="h-8 w-8 text-xs font-bold"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold">{user.name}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
-          </span>
+        <div className="mt-auto space-y-2">
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-2.5">
+            <UserAvatar
+              photoUrl={user.photoUrl}
+              displayName={user.displayName}
+              email={user.email}
+              className="h-8 w-8 text-xs font-bold"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-semibold">{user.name}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={signOut}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+          >
+            <LogOut className="h-[18px] w-[18px]" />
+            Log Out
+          </button>
         </div>
       </aside>
 
@@ -95,13 +106,22 @@ export function AppLayout({ children }) {
             email={user.email}
             className="h-9 w-9 border border-border text-xs font-bold"
           />
+          <button
+            type="button"
+            onClick={signOut}
+            aria-label="Log out"
+            title="Log out"
+            className="rounded-xl border border-destructive/30 p-2 text-destructive transition-colors hover:bg-destructive/10"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </header>
 
       <main className="px-4 pb-28 pt-5 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8">{children}</main>
 
       {}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-9 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}

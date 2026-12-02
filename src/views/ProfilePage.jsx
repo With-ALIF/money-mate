@@ -1,22 +1,24 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import {
-  LogOut,
   ChevronRight,
-  ChevronDown,
   Lock,
   Loader2,
   CheckCircle2,
   Tags,
-  Camera,
-  Info,
-  Globe,
-  Upload,
-  ImagePlus,
-  Link2,
   Trash2,
+  AlertTriangle,
+  User as UserIcon,
+  Mail,
+  CalendarDays,
+  ShieldCheck,
+  Wallet,
+  Receipt,
+  Eye,
+  EyeOff,
+  Check,
 } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader, Panel } from "@/components/ui-kit";
@@ -30,44 +32,55 @@ import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/UserAvatar";
 import { toast } from "sonner";
 import { CategoryManager } from "@/components/CategoryManager";
-import { supabase } from "@/lib/supabase";
-import { normalizePhotoUrl } from "@/utils/profile";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+function getPasswordStrength(pw) {
+  if (!pw) return { score: 0, label: "" };
+  let score = 0;
+  if (pw.length >= 6) score += 1;
+  if (pw.length >= 8) score += 1;
+  if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+
+  if (score <= 1) return { score: 1, label: "Weak — use 6+ characters" };
+  if (score === 2) return { score: 2, label: "Fair — add numbers or uppercase" };
+  if (score === 3) return { score: 3, label: "Good — add a symbol to make it strong" };
+  return { score: 4, label: "Strong password" };
+}
+
 function ProfilePage() {
-  const { user, signOut, updatePassword, refetchProfile } = useAuth();
-  const { categories } = useFinance();
+  const { user, updatePassword, verifyPassword } = useAuth();
+  const { categories, transactions, accounts, deleteAllTransactions } = useFinance();
   const [catOpen, setCatOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
-  const [photoOpen, setPhotoOpen] = useState(false);
-  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
-  const [photoUrl, setPhotoUrl] = useState("");
-  const [savingPhoto, setSavingPhoto] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
-  const [photoTab, setPhotoTab] = useState("upload");
-  const [previewFile, setPreviewFile] = useState(null);
-  const fileInputRef = useRef(null);
-  useEffect(() => {
-    if (user?.photoUrl) {
-      setPhotoUrl(user.photoUrl);
-    }
-  }, [user?.photoUrl]);
+  const [deleteTxOpen, setDeleteTxOpen] = useState(false);
+  const [deleteTxPassword, setDeleteTxPassword] = useState("");
+  const [deletingAllTx, setDeletingAllTx] = useState(false);
+
   const memberSince = user?.createdAt
-    ? dayjs(user.createdAt).format("DD, MMM, YYYY")
-    : now().format("DD, MMM, YYYY");
+    ? dayjs(user.createdAt).format("DD MMM YYYY")
+    : now().format("DD MMM YYYY");
   const enabledCount = categories.filter((c) => c.is_enabled).length;
+  const categoryPercent =
+    categories.length > 0 ? Math.round((enabledCount / categories.length) * 100) : 0;
+
+  const strength = useMemo(() => getPasswordStrength(newPassword), [newPassword]);
+  const passwordsMatch =
+    newPassword.length >= 6 && confirmPassword.length > 0 && newPassword === confirmPassword;
+  const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+  const canSubmitPassword = Boolean(currentPassword) && passwordsMatch && !changingPassword;
+
   const handlePasswordChange = async (e) => {
     e.preventDefault();
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -93,656 +106,407 @@ function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setShowCurrentPassword(false);
     } catch (err) {
       toast.error(err?.message || "Failed to update password");
     } finally {
       setChangingPassword(false);
     }
   };
-  const handleSavePhoto = async () => {
-    if (!user?.id) return;
-    setSavingPhoto(true);
+
+  const handleDeleteAllTransactions = async (e) => {
+    e.preventDefault();
+    if (!deleteTxPassword) {
+      toast.error("Please enter your password to confirm");
+      return;
+    }
+    setDeletingAllTx(true);
     try {
-      const { error } = await supabase.rpc("upsert_user_photo", {
-        p_user_id: user.id,
-        p_photo_url: normalizePhotoUrl(photoUrl.trim()) || null,
-      });
-      if (error) throw error;
-      await refetchProfile();
-      toast.success("Photo updated successfully");
-      setPhotoUrl("");
+      await verifyPassword(deleteTxPassword);
+      await deleteAllTransactions();
+      toast.success("All transactions have been permanently deleted");
+      setDeleteTxPassword("");
+      setDeleteTxOpen(false);
     } catch (err) {
-      toast.error(err?.message || "Failed to update photo");
+      toast.error(err?.message || "Failed to delete transactions");
     } finally {
-      setSavingPhoto(false);
+      setDeletingAllTx(false);
     }
   };
-  const compressImage = useCallback(
-    (file, maxSize = 256) =>
-      new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let w = img.width;
-          let h = img.height;
-          if (w > h) {
-            if (w > maxSize) {
-              h = Math.round((h * maxSize) / w);
-              w = maxSize;
-            }
-          } else {
-            if (h > maxSize) {
-              w = Math.round((w * maxSize) / h);
-              h = maxSize;
-            }
-          }
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
 
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-          resolve(dataUrl);
-        };
-        img.onerror = () => reject(new Error("Failed to read image"));
-        img.src = URL.createObjectURL(file);
-      }),
-    [],
-  );
-  const handleFileUpload = useCallback(
-    async (file) => {
-      if (!user?.id) return;
-
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-      if (!allowedTypes.includes(file.type)) {
-        toast.error("Only JPG, PNG, WebP, and GIF images are allowed");
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("Image must be smaller than 5MB");
-        return;
-      }
-
-      const objectUrl = URL.createObjectURL(file);
-      setPreviewFile(objectUrl);
-      setUploadingPhoto(true);
-      try {
-        const dataUrl = await compressImage(file, 256);
-
-        const { error } = await supabase.rpc("upsert_user_photo", {
-          p_user_id: user.id,
-          p_photo_url: dataUrl,
-        });
-        if (error) throw error;
-        await refetchProfile();
-        toast.success("Photo uploaded successfully!");
-      } catch (err) {
-        toast.error(err?.message || "Failed to upload photo");
-      } finally {
-        setUploadingPhoto(false);
-        setPreviewFile(null);
-        URL.revokeObjectURL(objectUrl);
-      }
-    },
-    [user?.id, refetchProfile, compressImage],
-  );
-  const handleRemovePhoto = async () => {
-    if (!user?.id) return;
-    setSavingPhoto(true);
-    try {
-      const { error } = await supabase.rpc("upsert_user_photo", {
-        p_user_id: user.id,
-        p_photo_url: null,
-      });
-      if (error) throw error;
-      await refetchProfile();
-      setPhotoUrl("");
-      toast.success("Photo removed");
-    } catch (err) {
-      toast.error(err?.message || "Failed to remove photo");
-    } finally {
-      setSavingPhoto(false);
-    }
-  };
-  const handleDrop = useCallback(
-    (e) => {
-      e.preventDefault();
-      setDragOver(false);
-      const file = e.dataTransfer.files?.[0];
-      if (file) handleFileUpload(file);
-    },
-    [handleFileUpload],
-  );
-  const handleFileChange = useCallback(
-    (e) => {
-      const file = e.target.files?.[0];
-      if (file) handleFileUpload(file);
-
-      e.target.value = "";
-    },
-    [handleFileUpload],
-  );
   return (
     <AppLayout>
-      <PageHeader title="Profile" subtitle="Your account and preferences" />
+      <PageHeader title="Profile" subtitle="Manage your account, security, and preferences" />
 
-      <div className="mx-auto max-w-2xl space-y-5">
-        {}
-        <div className="flex flex-col items-center text-center">
-          <UserAvatar
-            photoUrl={user?.photoUrl}
-            displayName={user?.displayName}
-            email={user?.email}
-            className="h-24 w-24 text-2xl font-bold"
-          />
-          <h2 className="mt-4 text-xl font-bold tracking-tight">
-            {user?.name ?? "Money Mate User"}
-          </h2>
-          <p className="text-sm text-muted-foreground">{user?.email ?? ""}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Member since {memberSince}</p>
-        </div>
-
-        {}
-        <Panel>
-          <h3 className="mb-4 text-sm font-bold">Account Information</h3>
-          <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Name
-                </Label>
-                <Input
-                  value={user?.name ?? ""}
-                  disabled
-                  className="cursor-not-allowed opacity-60"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Email
-                </Label>
-                <Input
-                  value={user?.email ?? ""}
-                  disabled
-                  className="cursor-not-allowed opacity-60"
-                />
-              </div>
-            </div>
-          </div>
-        </Panel>
-
-        {}
-        <Panel className="transition-colors">
-          <div
-            className="flex cursor-pointer items-center justify-between"
-            onClick={() => setPhotoOpen((prev) => !prev)}
-          >
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary">
-                <Camera className="h-5 w-5" />
-              </span>
-              <div className="text-left">
-                <h3 className="text-sm font-bold">Profile Photo</h3>
-                <p className="text-xs text-muted-foreground">
-                  {user?.photoUrl
-                    ? "Update or remove your profile photo"
-                    : "Upload a profile photo"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {user?.photoUrl && photoOpen && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setConfirmRemoveOpen(true);
-                  }}
-                  disabled={savingPhoto}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  Remove
-                </button>
-              )}
-              <ChevronDown
-                className={cn(
-                  "h-5 w-5 text-muted-foreground transition-transform duration-200",
-                  photoOpen && "rotate-180",
-                )}
-              />
-            </div>
+      <div className="mx-auto max-w-5xl space-y-5">
+        <section className="card-surface overflow-hidden">
+          <div className="relative h-24 overflow-hidden bg-gradient-to-r from-primary/15 via-primary/10 to-primary/5 sm:h-28">
+            <div className="pointer-events-none absolute -right-8 -top-10 h-44 w-44 rounded-full bg-primary/15" />
+            <div className="pointer-events-none absolute right-28 top-6 h-20 w-20 rounded-full bg-card/50" />
           </div>
 
-          {photoOpen && (
-            <div className="mt-4 border-t border-border pt-4">
-              {}
-              <div className="mb-4 flex items-center gap-3">
+          <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+            <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end">
                 <UserAvatar
-                  photoUrl={previewFile || user?.photoUrl}
+                  photoUrl={user?.photoUrl}
                   displayName={user?.displayName}
                   email={user?.email}
-                  className="h-16 w-16 text-lg font-bold ring-2 ring-border ring-offset-2 ring-offset-background"
+                  className="h-20 w-20 text-2xl font-bold ring-4 ring-card sm:h-24 sm:w-24"
                 />
-                <div className="text-sm">
-                  <p className="font-medium text-foreground">
-                    {user?.photoUrl ? "Current photo" : "No photo set"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Upload an image or paste a URL below
-                  </p>
-                </div>
-              </div>
-
-              {}
-              <div className="mb-3 flex rounded-lg bg-muted p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setPhotoTab("upload")}
-                  className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
-                    photoTab === "upload"
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPhotoTab("url")}
-                  className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
-                    photoTab === "url"
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <Link2 className="h-3.5 w-3.5" />
-                  URL
-                </button>
-              </div>
-
-              {}
-              {photoTab === "upload" && (
-                <div className="space-y-3">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragOver(true);
-                    }}
-                    onDragLeave={() => setDragOver(false)}
-                    onDrop={handleDrop}
-                    onClick={() => !uploadingPhoto && fileInputRef.current?.click()}
-                    className={cn(
-                      "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 transition-all",
-                      dragOver
-                        ? "border-primary bg-primary/5 scale-[1.01]"
-                        : "border-border hover:border-primary/50 hover:bg-accent/30",
-                      uploadingPhoto && "pointer-events-none opacity-60",
-                    )}
-                  >
-                    {uploadingPhoto ? (
-                      <>
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                        <p className="text-sm font-medium text-primary">Uploading...</p>
-                      </>
-                    ) : (
-                      <>
-                        <div className="grid h-12 w-12 place-items-center rounded-xl bg-primary-soft text-primary">
-                          <ImagePlus className="h-6 w-6" />
-                        </div>
-                        <div className="text-center">
-                          <p className="text-sm font-medium text-foreground">
-                            {dragOver ? "Drop image here" : "Click or drag image here"}
-                          </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            JPG, PNG, WebP, GIF — max 5MB
-                          </p>
-                        </div>
-                      </>
-                    )}
+                <div className="pb-1">
+                  <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
+                    {user?.name ?? "Money Mate User"}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">{user?.email ?? ""}</p>
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+                    <CalendarDays className="h-3 w-3" />
+                    Member since {memberSince}
                   </div>
                 </div>
-              )}
+              </div>
+            </div>
 
-              {}
-              {photoTab === "url" && (
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Photo URL
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        type="text"
-                        value={photoUrl}
-                        onChange={(e) => setPhotoUrl(e.target.value)}
-                        placeholder="https://example.com/photo.jpg"
-                        autoComplete="off"
-                        className="flex-1"
-                      />
-                      <Button
-                        onClick={handleSavePhoto}
-                        disabled={savingPhoto || !photoUrl.trim()}
-                        size="default"
-                        className="gap-1.5 shrink-0"
-                      >
-                        {savingPhoto ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="h-4 w-4" />
-                        )}
-                        {savingPhoto ? "Saving..." : "Save"}
-                      </Button>
-                    </div>
-                  </div>
+            <div className="mt-5 grid grid-cols-1 divide-y divide-border/70 rounded-2xl border border-border/70 bg-muted/25 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+                  <Wallet className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-lg font-bold leading-none">{accounts.length}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Wallets
+                  </p>
                 </div>
-              )}
-            </div>
-          )}
-        </Panel>
-
-        {}
-        <AlertDialog open={confirmRemoveOpen} onOpenChange={setConfirmRemoveOpen}>
-          <AlertDialogContent className="rounded-2xl sm:max-w-md">
-            <AlertDialogHeader>
-              <AlertDialogTitle>Remove Profile Photo?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to remove your profile photo? Your avatar will display your
-                name initial instead.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleRemovePhoto}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                Remove Photo
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {}
-        <AboutSection />
-
-        {}
-        <Panel>
-          <div className="mb-4 flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-warning-soft text-warning">
-              <Lock className="h-4 w-4" />
-            </span>
-            <h3 className="text-sm font-bold">Change Password</h3>
-          </div>
-          <form onSubmit={handlePasswordChange} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Current Password
-              </Label>
-              <Input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  New Password
-                </Label>
-                <Input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password"
-                />
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Confirm New Password
-                </Label>
-                <Input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
-                />
-              </div>
-            </div>
-            <Button type="submit" disabled={changingPassword} className="gap-2">
-              {changingPassword ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4" />
-              )}
-              {changingPassword ? "Updating..." : "Update Password"}
-            </Button>
-          </form>
-        </Panel>
 
-        {}
-        <button type="button" onClick={() => setCatOpen(true)} className="w-full text-left">
-          <Panel className="transition-colors hover:bg-accent/50">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary">
+              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-success-soft text-success">
+                  <Receipt className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-lg font-bold leading-none">{transactions.length}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Records
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning">
                   <Tags className="h-5 w-5" />
                 </span>
-                <div className="text-left">
-                  <h3 className="text-sm font-bold">Categories</h3>
-                  <p className="text-xs text-muted-foreground">
-                    {enabledCount} of {categories.length} enabled
+                <div>
+                  <p className="text-lg font-bold leading-none">{enabledCount}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Categories
                   </p>
                 </div>
               </div>
-              <ChevronRight className="h-5 w-5 text-muted-foreground" />
             </div>
-          </Panel>
-        </button>
-        <CategoryManager open={catOpen} onOpenChange={setCatOpen} />
+          </div>
+        </section>
 
-        {}
-        <Button variant="destructive" className="w-full" onClick={signOut}>
-          <LogOut className="mr-2 h-4 w-4" /> Log Out
-        </Button>
+        <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+          <div className="flex flex-col gap-5 lg:col-span-5">
+            <Panel title="Account details" className="flex-1">
+              <div className="divide-y divide-border/60">
+                <div className="flex items-center gap-3 pb-3.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+                    <UserIcon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Full Name
+                    </p>
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {user?.name ?? "Money Mate User"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pt-3.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+                    <Mail className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Email Address
+                    </p>
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {user?.email ?? "—"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Panel>
+
+            <button type="button" onClick={() => setCatOpen(true)} className="w-full text-left">
+              <Panel className="transition-colors hover:bg-accent/40">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-primary-soft text-primary">
+                      <Tags className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-bold">Categories</h3>
+                      <p className="text-xs text-muted-foreground">
+                        {enabledCount} of {categories.length} enabled
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                </div>
+
+                <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all duration-300"
+                    style={{ width: `${categoryPercent}%` }}
+                  />
+                </div>
+              </Panel>
+            </button>
+            <CategoryManager open={catOpen} onOpenChange={setCatOpen} />
+          </div>
+
+          <div className="flex flex-col lg:col-span-7">
+            <Panel className="flex flex-1 flex-col justify-between">
+              <div className="mb-5 flex items-center gap-3">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-warning-soft text-warning">
+                  <ShieldCheck className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold sm:text-base">Security &amp; password</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Update your password to keep your account protected
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handlePasswordChange} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Current Password
+                  </Label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      type={showCurrentPassword ? "text" : "password"}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter current password"
+                      className="pl-9 pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword((prev) => !prev)}
+                      aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {showCurrentPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      New Password
+                    </Label>
+                    <Input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min. 6 characters"
+                    />
+                    {newPassword.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {[1, 2, 3, 4].map((level) => (
+                            <span
+                              key={level}
+                              className={cn(
+                                "h-1 rounded-full transition-colors",
+                                strength.score >= level
+                                  ? strength.score <= 1
+                                    ? "bg-destructive"
+                                    : strength.score === 2
+                                      ? "bg-warning"
+                                      : "bg-success"
+                                  : "bg-muted",
+                              )}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-[11px] font-medium text-muted-foreground">
+                          {strength.label}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Confirm New Password
+                    </Label>
+                    <Input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Repeat new password"
+                    />
+                    {passwordsMatch && (
+                      <p className="flex items-center gap-1 pt-1 text-[11px] font-medium text-success">
+                        <Check className="h-3 w-3" />
+                        Passwords match
+                      </p>
+                    )}
+                    {passwordsMismatch && (
+                      <p className="pt-1 text-[11px] font-medium text-destructive">
+                        Passwords do not match
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Use at least 6 characters. The button unlocks when both fields match.
+                  </p>
+                  <Button
+                    type="submit"
+                    disabled={!canSubmitPassword}
+                    className="shrink-0 gap-2 rounded-full px-5"
+                  >
+                    {changingPassword ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    {changingPassword ? "Updating..." : "Update password"}
+                  </Button>
+                </div>
+              </form>
+            </Panel>
+          </div>
+        </div>
+
+        <Panel className="border-destructive/25 bg-destructive/[0.04]">
+          <div className="mb-4 flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-destructive/15 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-destructive sm:text-base">Danger zone</h3>
+              <p className="text-xs text-muted-foreground">
+                Permanent actions that cannot be undone
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-4 rounded-xl border border-destructive/20 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <h4 className="text-sm font-bold">Delete all transactions</h4>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  {transactions.length} record{transactions.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {transactions.length > 0
+                  ? "Removes every transaction record from the database and resets all wallet balances to zero."
+                  : "No transaction records currently exist in the database."}
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={transactions.length === 0}
+              onClick={() => setDeleteTxOpen(true)}
+              className="shrink-0 gap-1.5 rounded-full border-destructive/40 px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete all
+            </Button>
+          </div>
+        </Panel>
+
+        <Dialog
+          open={deleteTxOpen}
+          onOpenChange={(open) => {
+            if (deletingAllTx) return;
+            setDeleteTxOpen(open);
+            if (!open) setDeleteTxPassword("");
+          }}
+        >
+          <DialogContent className="rounded-2xl sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5" />
+                Delete All Transactions?
+              </DialogTitle>
+              <DialogDescription>
+                This will permanently delete all {transactions.length} transaction record
+                {transactions.length === 1 ? "" : "s"} from the entire database and reset all
+                wallet balances to zero. This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleDeleteAllTransactions} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="confirm-delete-tx-password"
+                  className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                >
+                  Confirm Password
+                </Label>
+                <Input
+                  id="confirm-delete-tx-password"
+                  type="password"
+                  value={deleteTxPassword}
+                  onChange={(e) => setDeleteTxPassword(e.target.value)}
+                  placeholder="Enter your account password"
+                  autoComplete="current-password"
+                  disabled={deletingAllTx}
+                  autoFocus
+                />
+              </div>
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setDeleteTxOpen(false);
+                    setDeleteTxPassword("");
+                  }}
+                  disabled={deletingAllTx}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={deletingAllTx || !deleteTxPassword}
+                  className="gap-1.5"
+                >
+                  {deletingAllTx ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                  {deletingAllTx ? "Deleting..." : "Confirm & Delete All"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </AppLayout>
-  );
-}
-const ABOUT_CONTENT = {
-  en: {
-    title: "About Money Mate",
-    subtitle: "A smarter way to manage your personal finances",
-    sections: [
-      {
-        heading: "What is Money Mate?",
-        body: "Money Mate is a simple yet powerful personal finance management app designed to help you take control of your money. Track your income, expenses, transfers, and loans in one organized place, so you always have a clear understanding of your financial activity.",
-      },
-      {
-        heading: "How to Use Money Mate?",
-        body: [
-          "Create your account and set up your profile",
-          "Add your wallets such as Cash, bKash, Nagad, Rocket, or Bank",
-          "Add your income whenever you receive money",
-          "Record your daily expenses and assign the appropriate category",
-          "Transfer money between your wallets whenever needed",
-          "Add and manage loans with payment history",
-          "Use charts and the calendar view to understand your spending patterns",
-          "Create custom categories to organize your transactions your way",
-          "Review your financial activity regularly to build better money habits",
-        ],
-      },
-      {
-        heading: "Key Features",
-        body: [
-          "Track income and expenses with customizable categories",
-          "Manage multiple wallets — Cash, bKash, Nagad, Rocket, and Bank",
-          "Transfer money seamlessly between wallets",
-          "Track loans with detailed payment history",
-          "Understand your spending through visual charts and calendar views",
-          "Create and manage your own custom categories",
-        ],
-      },
-      {
-        heading: "Who is Money Mate for?",
-        body: "Money Mate is built for anyone who wants a clearer and more organized view of their finances. Whether you're a student managing a monthly budget, a freelancer tracking payments, a small business owner monitoring cash flow, or simply someone who wants to build better financial habits, Money Mate keeps everything within reach.",
-      },
-      {
-        heading: "Your Privacy Matters",
-        body: "We take your financial privacy seriously. Your data is stored securely and access is protected through your account. Money Mate is designed to keep your financial information private and give you control over your personal data.",
-      },
-    ],
-    version: "Version",
-    developer: "Designed & developed with care",
-  },
-  bn: {
-    title: "মানি মেট সম্পর্কে",
-    subtitle: "আপনার ব্যক্তিগত অর্থ ব্যবস্থাপনার আরও স্মার্ট উপায়",
-    sections: [
-      {
-        heading: "মানি মেট কী?",
-        body: "মানি মেট একটি সহজ ও শক্তিশালী ব্যক্তিগত অর্থ ব্যবস্থাপনা অ্যাপ, যা আপনাকে আপনার অর্থের উপর আরও ভালো নিয়ন্ত্রণ রাখতে সাহায্য করে। আয়, খরচ, টাকা স্থানান্তর এবং ঋণের হিসাব এক জায়গায় সুন্দরভাবে পরিচালনা করুন এবং সবসময় আপনার আর্থিক অবস্থার একটি পরিষ্কার ধারণা রাখুন।",
-      },
-      {
-        heading: "মানি মেট কীভাবে ব্যবহার করবেন?",
-        body: [
-          "প্রথমে আপনার অ্যাকাউন্ট তৈরি করে প্রোফাইল সেটআপ করুন",
-          "ক্যাশ, বিকাশ, নগদ, রকেট বা ব্যাংকের মতো আপনার মানিব্যাগগুলো যোগ করুন",
-          "টাকা পাওয়ার পর আপনার আয় হিসেবে তা রেকর্ড করুন",
-          "প্রতিদিনের খরচগুলো রেকর্ড করে উপযুক্ত ক্যাটাগরি নির্বাচন করুন",
-          "প্রয়োজন অনুযায়ী এক মানিব্যাগ থেকে অন্য মানিব্যাগে টাকা স্থানান্তর করুন",
-          "ঋণ যোগ করুন এবং প্রতিটি পেমেন্টের হিসাব সংরক্ষণ করুন",
-          "চার্ট ও ক্যালেন্ডার ভিউ ব্যবহার করে আপনার খরচের ধরন বিশ্লেষণ করুন",
-          "আপনার প্রয়োজন অনুযায়ী কাস্টম ক্যাটাগরি তৈরি করুন",
-          "নিয়মিত আপনার আর্থিক হিসাব পর্যালোচনা করে ভালো অর্থ ব্যবস্থাপনার অভ্যাস গড়ে তুলুন",
-        ],
-      },
-      {
-        heading: "মূল বৈশিষ্ট্য",
-        body: [
-          "কাস্টমাইজযোগ্য ক্যাটাগরির মাধ্যমে আয় ও খরচ ট্র্যাক করুন",
-          "একাধিক মানিব্যাগ পরিচালনা করুন — ক্যাশ, বিকাশ, নগদ, রকেট ও ব্যাংক",
-          "সহজেই এক মানিব্যাগ থেকে অন্য মানিব্যাগে টাকা স্থানান্তর করুন",
-          "বিস্তারিত পেমেন্ট ইতিহাসসহ ঋণের হিসাব রাখুন",
-          "ভিজ্যুয়াল চার্ট ও ক্যালেন্ডার ভিউয়ের মাধ্যমে খরচের ধরন বুঝুন",
-          "নিজের প্রয়োজন অনুযায়ী কাস্টম ক্যাটাগরি তৈরি ও পরিচালনা করুন",
-          "লাইট ও ডার্ক থিমের মধ্যে পরিবর্তন করুন",
-        ],
-      },
-      {
-        heading: "মানি মেট কাদের জন্য?",
-        body: "মানি মেট তাদের জন্য তৈরি, যারা নিজেদের আর্থিক ব্যবস্থাপনাকে আরও সহজ ও গোছানো করতে চান। মাসিক বাজেট পরিচালনাকারী শিক্ষার্থী, পেমেন্ট ট্র্যাক করা ফ্রিল্যান্সার, ক্যাশ ফ্লো পর্যবেক্ষণকারী ছোট ব্যবসায়ী কিংবা ভালো আর্থিক অভ্যাস গড়ে তুলতে আগ্রহী যে কেউ—মানি মেট তাদের দৈনন্দিন অর্থ ব্যবস্থাপনাকে আরও সহজ করে তোলে।",
-      },
-      {
-        heading: "আপনার গোপনীয়তা আমাদের কাছে গুরুত্বপূর্ণ",
-        body: "আপনার আর্থিক তথ্যের গোপনীয়তাকে আমরা গুরুত্বের সাথে বিবেচনা করি। আপনার তথ্য নিরাপদভাবে সংরক্ষণ করা হয় এবং আপনার অ্যাকাউন্টের মাধ্যমে এর অ্যাক্সেস সুরক্ষিত থাকে। মানি মেট এমনভাবে তৈরি করা হয়েছে, যাতে আপনার আর্থিক তথ্য ব্যক্তিগত থাকে এবং আপনার ব্যক্তিগত ডেটার উপর আপনার নিয়ন্ত্রণ বজায় থাকে।",
-      },
-    ],
-    version: "ভার্সন",
-    developer: "যত্ন ও দায়িত্বের সাথে তৈরি",
-  },
-};
-function AboutSection() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [lang, setLang] = useState("en");
-  const t = ABOUT_CONTENT[lang];
-  return (
-    <Panel className="transition-colors">
-      <div
-        className="flex cursor-pointer items-center justify-between"
-        onClick={() => setIsOpen((prev) => !prev)}
-      >
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary">
-            <Info className="h-5 w-5" />
-          </span>
-          <div className="text-left">
-            <h3 className="text-sm font-bold">{t.title}</h3>
-            <p className="text-xs text-muted-foreground">{t.subtitle}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {isOpen && (
-            <div
-              className="flex items-center gap-1 rounded-lg bg-muted p-0.5"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                className={cn(
-                  "flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors",
-                  lang === "en"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Globe className="h-3 w-3" />
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("bn")}
-                className={cn(
-                  "flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors",
-                  lang === "bn"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Globe className="h-3 w-3" />
-                BN
-              </button>
-            </div>
-          )}
-          <ChevronDown
-            className={cn(
-              "h-5 w-5 text-muted-foreground transition-transform duration-200",
-              isOpen && "rotate-180",
-            )}
-          />
-        </div>
-      </div>
-
-      {isOpen && (
-        <div className="mt-4 border-t border-border pt-4">
-          <div className="space-y-4">
-            {t.sections.map((s) => (
-              <div key={s.heading}>
-                <h4 className="mb-1 text-xs font-bold uppercase tracking-wide text-primary">
-                  {s.heading}
-                </h4>
-                {Array.isArray(s.body) ? (
-                  <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                    {s.body.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm leading-relaxed text-muted-foreground">{s.body}</p>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 border-t border-border pt-3 text-center text-[10px] text-muted-foreground/60">
-            {t.version} 1.0.0 &middot; {t.developer} &hearts;
-          </div>
-        </div>
-      )}
-    </Panel>
   );
 }
 

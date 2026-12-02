@@ -673,6 +673,33 @@ export function FinanceProvider({ children }) {
     },
     [userId, patch],
   );
+  const deleteAllTransactions = useCallback(async () => {
+    if (!userId) throw new Error("No authenticated user");
+    const { error: txError } = await supabase
+      .from("money_transactions")
+      .delete()
+      .eq("user_id", userId);
+    if (txError) throw txError;
+
+    const { error: trError } = await supabase
+      .from("money_transfers")
+      .delete()
+      .eq("user_id", userId);
+    if (trError) throw trError;
+
+    const { error: walletError } = await supabase
+      .from("money_wallets")
+      .update({ opening_balance: 0, current_balance: 0 })
+      .eq("user_id", userId);
+    if (walletError) throw walletError;
+
+    patch((d) => ({
+      ...d,
+      transactions: [],
+      transfers: [],
+      accounts: d.accounts.map((a) => ({ ...a, openingBalance: 0 })),
+    }));
+  }, [userId, patch]);
   const addTransfer = useCallback(
     (t) => {
       if (!userId) return;
@@ -1637,6 +1664,7 @@ export function FinanceProvider({ children }) {
       addTransaction,
       updateTransaction,
       deleteTransaction,
+      deleteAllTransactions,
       addTransfer,
       deleteTransfer,
       createTransferApi,
@@ -1673,6 +1701,7 @@ export function FinanceProvider({ children }) {
       addTransaction,
       updateTransaction,
       deleteTransaction,
+      deleteAllTransactions,
       addTransfer,
       deleteTransfer,
       createTransferApi,
