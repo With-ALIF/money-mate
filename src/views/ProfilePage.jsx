@@ -135,31 +135,32 @@ function ProfilePage() {
   };
 
   return (
-    <AppLayout>
+    <AppLayout lockDesktopScroll>
       <PageHeader title="Profile" subtitle="Manage your account, security, and preferences" />
 
-      <div className="mx-auto max-w-5xl space-y-5">
+      <div className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden">
+        <div className="mx-auto w-full max-w-5xl space-y-5 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:justify-between lg:space-y-3">
         <section className="card-surface overflow-hidden">
-          <div className="relative h-24 overflow-hidden bg-gradient-to-r from-primary/15 via-primary/10 to-primary/5 sm:h-28">
+          <div className="relative h-24 overflow-hidden bg-gradient-to-r from-primary/15 via-primary/10 to-primary/5 sm:h-28 lg:h-16">
             <div className="pointer-events-none absolute -right-8 -top-10 h-44 w-44 rounded-full bg-primary/15" />
             <div className="pointer-events-none absolute right-28 top-6 h-20 w-20 rounded-full bg-card/50" />
           </div>
 
-          <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-            <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
+          <div className="px-5 pb-5 sm:px-6 sm:pb-6 lg:px-5 lg:pb-4">
+            <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between lg:-mt-8">
               <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end">
                 <UserAvatar
                   photoUrl={user?.photoUrl}
                   displayName={user?.displayName}
                   email={user?.email}
-                  className="h-20 w-20 text-2xl font-bold ring-4 ring-card sm:h-24 sm:w-24"
+                  className="h-20 w-20 text-2xl font-bold ring-4 ring-card sm:h-24 sm:w-24 lg:h-16 lg:w-16 lg:text-lg"
                 />
-                <div className="pb-1">
-                  <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
+                <div className="pb-1 lg:pb-0">
+                  <h2 className="text-xl font-bold tracking-tight sm:text-2xl lg:text-lg">
                     {user?.name ?? "Money Mate User"}
                   </h2>
-                  <p className="text-sm text-muted-foreground">{user?.email ?? ""}</p>
-                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+                  <p className="text-sm text-muted-foreground lg:text-xs">{user?.email ?? ""}</p>
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary lg:mt-1 lg:text-[11px]">
                     <CalendarDays className="h-3 w-3" />
                     Member since {memberSince}
                   </div>
@@ -167,38 +168,38 @@ function ProfilePage() {
               </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 divide-y divide-border/70 rounded-2xl border border-border/70 bg-muted/25 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                  <Wallet className="h-5 w-5" />
+            <div className="mt-5 grid grid-cols-1 divide-y divide-border/70 rounded-2xl border border-border/70 bg-muted/25 sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:mt-3">
+              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center lg:py-2">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary lg:h-8 lg:w-8">
+                  <Wallet className="h-5 w-5 lg:h-4 lg:w-4" />
                 </span>
                 <div>
-                  <p className="text-lg font-bold leading-none">{accounts.length}</p>
-                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-lg font-bold leading-none lg:text-base">{accounts.length}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:mt-0.5 lg:text-[10px]">
                     Wallets
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-success-soft text-success">
-                  <Receipt className="h-5 w-5" />
+              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center lg:py-2">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-success-soft text-success lg:h-8 lg:w-8">
+                  <Receipt className="h-5 w-5 lg:h-4 lg:w-4" />
                 </span>
                 <div>
-                  <p className="text-lg font-bold leading-none">{transactions.length}</p>
-                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-lg font-bold leading-none lg:text-base">{transactions.length}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:mt-0.5 lg:text-[10px]">
                     Records
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning">
-                  <Tags className="h-5 w-5" />
+              <div className="flex items-center gap-3 px-4 py-3.5 sm:justify-center lg:py-2">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning lg:h-8 lg:w-8">
+                  <Tags className="h-5 w-5 lg:h-4 lg:w-4" />
                 </span>
                 <div>
-                  <p className="text-lg font-bold leading-none">{enabledCount}</p>
-                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-lg font-bold leading-none lg:text-base">{enabledCount}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:mt-0.5 lg:text-[10px]">
                     Categories
                   </p>
                 </div>
@@ -207,12 +208,12 @@ function ProfilePage() {
           </div>
         </section>
 
-        <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
-          <div className="flex flex-col gap-5 lg:col-span-5">
-            <Panel title="Account details" className="flex-1">
+        <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-4">
+          <div className="flex flex-col gap-5 lg:col-span-5 lg:gap-3">
+            <Panel title="Account details" className="flex-1 lg:p-4">
               <div className="divide-y divide-border/60">
-                <div className="flex items-center gap-3 pb-3.5">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+                <div className="flex items-center gap-3 pb-3.5 lg:pb-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary lg:h-8 lg:w-8">
                     <UserIcon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
@@ -225,8 +226,8 @@ function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-3.5">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+                <div className="flex items-center gap-3 pt-3.5 lg:pt-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary lg:h-8 lg:w-8">
                     <Mail className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
@@ -242,11 +243,11 @@ function ProfilePage() {
             </Panel>
 
             <button type="button" onClick={() => setCatOpen(true)} className="w-full text-left">
-              <Panel className="transition-colors hover:bg-accent/40">
+              <Panel className="transition-colors hover:bg-accent/40 lg:p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-full bg-primary-soft text-primary">
-                      <Tags className="h-5 w-5" />
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-primary-soft text-primary lg:h-8 lg:w-8">
+                      <Tags className="h-5 w-5 lg:h-4 lg:w-4" />
                     </span>
                     <div>
                       <h3 className="text-sm font-bold">Categories</h3>
@@ -258,7 +259,7 @@ function ProfilePage() {
                   <ChevronRight className="h-5 w-5 text-muted-foreground" />
                 </div>
 
-                <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-muted lg:mt-2.5">
                   <div
                     className="h-full rounded-full bg-primary transition-all duration-300"
                     style={{ width: `${categoryPercent}%` }}
@@ -270,10 +271,10 @@ function ProfilePage() {
           </div>
 
           <div className="flex flex-col lg:col-span-7">
-            <Panel className="flex flex-1 flex-col justify-between">
-              <div className="mb-5 flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-warning-soft text-warning">
-                  <ShieldCheck className="h-5 w-5" />
+            <Panel className="flex flex-1 flex-col justify-between lg:p-4">
+              <div className="mb-5 flex items-center gap-3 lg:mb-3">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-warning-soft text-warning lg:h-8 lg:w-8">
+                  <ShieldCheck className="h-5 w-5 lg:h-4 lg:w-4" />
                 </span>
                 <div>
                   <h3 className="text-sm font-bold sm:text-base">Security &amp; password</h3>
@@ -283,7 +284,7 @@ function ProfilePage() {
                 </div>
               </div>
 
-              <form onSubmit={handlePasswordChange} className="space-y-4">
+              <form onSubmit={handlePasswordChange} className="space-y-4 lg:space-y-2.5">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Current Password
@@ -395,10 +396,10 @@ function ProfilePage() {
           </div>
         </div>
 
-        <Panel className="border-destructive/25 bg-destructive/[0.04]">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-destructive/15 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
+        <Panel className="border-destructive/25 bg-destructive/[0.04] lg:p-4">
+          <div className="mb-4 flex items-center gap-3 lg:mb-2.5">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-destructive/15 text-destructive lg:h-8 lg:w-8">
+              <AlertTriangle className="h-5 w-5 lg:h-4 lg:w-4" />
             </span>
             <div>
               <h3 className="text-sm font-bold text-destructive sm:text-base">Danger zone</h3>
@@ -408,7 +409,7 @@ function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-4 rounded-xl border border-destructive/20 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 rounded-xl border border-destructive/20 bg-card p-4 sm:flex-row sm:items-center sm:justify-between lg:p-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold">Delete all transactions</h4>
@@ -505,6 +506,7 @@ function ProfilePage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
     </AppLayout>
   );

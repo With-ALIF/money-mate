@@ -264,7 +264,7 @@ function ChartPage() {
   }, [range, filteredTxs, customFrom, customTo]);
   const hasData = transactions.length > 0;
   return (
-    <AppLayout>
+    <AppLayout lockDesktopScroll>
       <PageHeader
         title="Charts & Analytics"
         subtitle="Visualise income, expense patterns and net balance trends"
@@ -387,24 +387,28 @@ function ChartPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <div className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:overflow-hidden">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-3">
         <StatCard
           label="Total Income"
           value={b.money(totalIncome)}
           icon={TrendingUp}
           tone="success"
+          className="lg:p-3"
         />
         <StatCard
           label="Total Expense"
           value={b.money(totalExpense)}
           icon={TrendingDown}
           tone="danger"
+          className="lg:p-3"
         />
         <StatCard
           label="Net Savings"
           value={b.money(netSavings)}
           icon={PiggyBank}
           tone={netSavings >= 0 ? "primary" : "danger"}
+          className="lg:p-3"
         />
         <StatCard
           label="Savings Rate"
@@ -412,22 +416,25 @@ function ChartPage() {
           icon={Percent}
           tone={savingsRate >= 20 ? "success" : "warning"}
           hint="Target > 20%"
+          className="lg:p-3"
         />
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-2 sm:gap-4 lg:mt-0 lg:grid-cols-4 lg:gap-3">
         <StatCard
           label="Highest expense category"
           value={insights.topCategory}
           hint={b.money(insights.topCategoryAmount)}
           icon={Flame}
           tone="danger"
+          className="lg:p-3"
         />
         <StatCard
           label="Total Transactions"
           value={String(insights.totalTransactions)}
           icon={Hash}
           tone="default"
+          className="lg:p-3"
         />
         <StatCard
           label="Most Expensive Day"
@@ -439,17 +446,19 @@ function ChartPage() {
           }
           icon={Trophy}
           tone="danger"
+          className="lg:p-3"
         />
         <StatCard
           label="Growth"
           value={`${insights.growth >= 0 ? "+" : ""}${insights.growth}%`}
           icon={TrendingUp}
           tone={insights.growth >= 0 ? "success" : "danger"}
+          className="lg:p-3"
         />
       </div>
 
       {!hasData ? (
-        <Panel className="mt-4">
+        <Panel className="mt-4 lg:mt-0 lg:flex-1">
           <EmptyState
             icon={BarChart3}
             title="No transaction records"
@@ -457,12 +466,13 @@ function ChartPage() {
           />
         </Panel>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-4 grid gap-4 lg:mt-0 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-2 lg:gap-3">
           {/* Income vs Expense Area Chart */}
           <Panel
+            className="lg:flex lg:min-h-0 lg:flex-col lg:p-3.5"
             title={`Income vs Expense (${range === "today" ? "Today" : range === "this_week" ? "This Week" : range === "15_days" ? "Last 15 Days" : range === "this_month" ? "This Month" : range === "lifetime" ? "Lifetime" : "This Year"})`}
           >
-            <div className="h-72">
+            <div className="h-72 lg:h-auto lg:min-h-0 lg:flex-1">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData}>
                   <defs>
@@ -502,17 +512,18 @@ function ChartPage() {
           </Panel>
 
           {/* Expense Category Breakdown Pie Chart */}
-          <Panel title="Expense by Category">
+          <Panel title="Expense by Category" className="lg:flex lg:min-h-0 lg:flex-col lg:p-3.5">
             {categoryData.length ? (
-              <div className="h-72">
+              <div className="h-72 lg:h-auto lg:min-h-0 lg:flex-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={categoryData}
                       dataKey="value"
                       nameKey="name"
-                      innerRadius={60}
-                      outerRadius={100}
+                      cy="46%"
+                      innerRadius="46%"
+                      outerRadius="76%"
                       paddingAngle={3}
                     >
                       {categoryData.map((_, i) => (
@@ -530,17 +541,18 @@ function ChartPage() {
           </Panel>
 
           {/* Income Category Breakdown Pie Chart */}
-          <Panel title="Income by Category">
+          <Panel title="Income by Category" className="lg:flex lg:min-h-0 lg:flex-col lg:p-3.5">
             {incomeData.length ? (
-              <div className="h-72">
+              <div className="h-72 lg:h-auto lg:min-h-0 lg:flex-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={incomeData}
                       dataKey="value"
                       nameKey="name"
-                      innerRadius={60}
-                      outerRadius={100}
+                      cy="46%"
+                      innerRadius="46%"
+                      outerRadius="76%"
                       paddingAngle={3}
                     >
                       {incomeData.map((_, i) => (
@@ -559,9 +571,10 @@ function ChartPage() {
 
           {/* Daily Trend Bar Chart */}
           <Panel
+            className="lg:flex lg:min-h-0 lg:flex-col lg:p-3.5"
             title={`Daily Trend (${range === "today" ? "Today" : range === "this_week" ? "This Week" : range === "15_days" ? "Last 15 Days" : range === "this_month" ? "This Month" : range === "lifetime" ? "Lifetime" : "This Year"})`}
           >
-            <div className="h-72">
+            <div className="h-72 lg:h-auto lg:min-h-0 lg:flex-1">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dailyData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
@@ -577,6 +590,7 @@ function ChartPage() {
           </Panel>
         </div>
       )}
+      </div>
     </AppLayout>
   );
 }

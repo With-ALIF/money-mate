@@ -26,7 +26,7 @@ const NAV = [
   { to: "/chart", label: "Charts", icon: BarChart3 },
   { to: "/settings", label: "Profile", icon: User },
 ];
-export function AppLayout({ children }) {
+export function AppLayout({ children, lockDesktopScroll = false }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { ready, user, signOut } = useAuth();
@@ -43,7 +43,12 @@ export function AppLayout({ children }) {
     );
   }
   return (
-    <div className="min-h-screen bg-background">
+    <div
+      className={cn(
+        "min-h-screen bg-background",
+        lockDesktopScroll && "lg:h-dvh lg:overflow-hidden",
+      )}
+    >
       {}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-sidebar px-4 py-6 lg:flex">
         <Brand />
@@ -118,7 +123,14 @@ export function AppLayout({ children }) {
         </div>
       </header>
 
-      <main className="px-4 pb-28 pt-5 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8">{children}</main>
+      <main
+        className={cn(
+          "px-4 pb-28 pt-5 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8",
+          lockDesktopScroll && "lg:flex lg:h-full lg:flex-col lg:overflow-hidden lg:pb-4 lg:pt-4",
+        )}
+      >
+        {children}
+      </main>
 
       {}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
